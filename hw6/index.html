@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Homework 4 — Welford's Recurrence, Sampling Mean & Variance</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- KaTeX -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: { 50: '#f0fdf4', 500: '#22c55e', 600: '#16a34a' },
+            eth: { blue: '#627EEA', purple: '#8A5FFF', dark: '#0f172a' }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600&family=Inter:wght@300;400;500;600;700&display=swap');
+    body { font-family: 'Inter', sans-serif; }
+    code, pre, .font-mono { font-family: 'Fira Code', monospace; }
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #475569; border-radius: 4px; }
+    .custom-scroll::-webkit-scrollbar-track { background: #1e293b; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col antialiased">
+
+  <!-- Sticky Single-Page Header -->
+  <header class="border-b border-slate-800 bg-slate-900/85 backdrop-blur sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-4 py-3 sm:px-6 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-eth-blue to-purple-500 flex items-center justify-center shadow-lg shadow-eth-blue/20">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold tracking-tight text-white flex items-center gap-2">
+            Cybersecurity Stochastic Lab
+            <span class="text-xs px-2 py-0.5 rounded-full bg-eth-blue/20 text-eth-blue border border-eth-blue/30 font-medium">Homework 4</span>
+          </h1>
+          <p class="text-xs text-slate-400">Welford's Recurrence Formulas, Sampling Mean & Variance, and Inferential Statistics</p>
+        </div>
+      </div>
+
+      <!-- Quick Section Jump Links -->
+      <nav class="flex flex-wrap gap-1 bg-slate-800/90 p-1 rounded-xl text-xs font-medium border border-slate-700/60">
+        <a href="#ex1" class="px-3 py-1.5 rounded-lg bg-eth-blue/20 text-eth-blue hover:bg-eth-blue hover:text-white transition">
+          Ex. 1 — Welford's Recurrence
+        </a>
+        <a href="#ex2" class="px-3 py-1.5 rounded-lg text-slate-300 hover:bg-slate-700 hover:text-white transition">
+          Ex. 2 — Hacker Simulation
+        </a>
+        <a href="#variability" class="px-3 py-1.5 rounded-lg text-slate-300 hover:bg-slate-700 hover:text-white transition">
+          Effect of n
+        </a>
+        <a href="#theory" class="px-3 py-1.5 rounded-lg text-slate-300 hover:bg-slate-700 hover:text-white transition">
+          Inferential Theory
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 space-y-8">
+
+    <!-- =====================================================================
+         EXERCISE 1: WELFORD'S RECURRENCE FORMULAS & 3-LINE IMPLEMENTATION
+         ===================================================================== -->
+    <section id="ex1" class="scroll-mt-20 bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-4">
+        <div>
+          <div class="text-[11px] font-mono uppercase tracking-wider text-eth-blue font-semibold">Exercise 1</div>
+          <h2 class="text-xl font-bold text-white">Welford’s Recurrence Formulas for Sum of Squares & Variance</h2>
+          <p class="text-xs text-slate-400 mt-0.5">Single-pass, numerically stable online derivation following Knuth’s recurrence for the sample mean.</p>
+        </div>
+        <span class="text-xs font-mono px-3 py-1 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+          $\mathcal{O}(1)$ Memory · Single Pass
+        </span>
+      </div>
+
+      <!-- Derivation & Code Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 text-xs text-slate-300 leading-relaxed">
+        <!-- Left Column: Step-by-Step Mathematical Proof -->
+        <div class="p-5 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
+          <h3 class="font-bold text-eth-blue text-sm border-b border-slate-800 pb-2">1. Mathematical Derivation (Following Knuth's Mean)</h3>
+
+          <p><strong class="text-white">Step A — Knuth's Mean Recurrence:</strong> Let $\bar{x}_k = \frac{1}{k}\sum_{i=1}^k x_i$ be the mean of the first $k$ observations. Updating from $k-1$ to $k$:</p>
+          <div class="p-2.5 bg-slate-900 rounded font-mono text-emerald-400 text-center overflow-x-auto">
+            $$ \bar{x}_k = \frac{(k-1)\bar{x}_{k-1} + x_k}{k} = \bar{x}_{k-1} + \frac{x_k - \bar{x}_{k-1}}{k} $$
+          </div>
+
+          <p><strong class="text-white">Step B — Sum of Squares ($SS_k = M_k$) Recurrence:</strong> Define $M_k = \sum_{i=1}^k (x_i - \bar{x}_k)^2$. Taking the difference $M_k - M_{k-1}$:</p>
+          <div class="p-2.5 bg-slate-900 rounded font-mono text-slate-200 space-y-1.5 overflow-x-auto">
+            $$ M_k - M_{k-1} = (x_k - \bar{x}_k)^2 + \sum_{i=1}^{k-1} \left[ (x_i - \bar{x}_k)^2 - (x_i - \bar{x}_{k-1})^2 \right] $$
+            $$ = (x_k - \bar{x}_k)^2 + (\bar{x}_{k-1} - \bar{x}_k)\sum_{i=1}^{k-1} (2x_i - \bar{x}_k - \bar{x}_{k-1}) $$
+          </div>
+
+          <p>Since $\sum_{i=1}^{k-1} x_i = (k-1)\bar{x}_{k-1}$, the summation simplifies to $(k-1)(\bar{x}_{k-1} - \bar{x}_k) = -(x_k - \bar{x}_k)$:</p>
+          <div class="p-2.5 bg-slate-900 rounded font-mono text-slate-200 overflow-x-auto">
+            $$ M_k - M_{k-1} = (x_k - \bar{x}_k)\left[(x_k - \bar{x}_k) + (\bar{x}_k - \bar{x}_{k-1})\right] = (x_k - \bar{x}_{k-1})(x_k - \bar{x}_k) $$
+          </div>
+
+          <div class="p-2.5 bg-slate-900 rounded border border-amber-500/30 font-mono text-amber-400 text-center overflow-x-auto">
+            $$ M_k = M_{k-1} + (x_k - \bar{x}_{k-1})(x_k - \bar{x}_k) $$
+          </div>
+
+          <p><strong class="text-white">Step C — Variance Recurrence:</strong> Dividing $M_k$ by $k-1$ (unbiased sample variance $s_k^2$) or $k$ (population variance $\sigma_k^2$):</p>
+          <div class="p-2.5 bg-slate-900 rounded font-mono text-emerald-400 text-center overflow-x-auto">
+            $$ s_k^2 = \frac{M_k}{k-1} = \frac{(k-2)s_{k-1}^2 + (x_k - \bar{x}_{k-1})(x_k - \bar{x}_k)}{k-1} \quad (k \ge 2) $$
+          </div>
+        </div>
+
+        <!-- Right Column: Concise 3-Line Code & Live Numerical Test -->
+        <div class="p-5 rounded-xl bg-slate-950 border border-slate-800 space-y-4 flex flex-col justify-between">
+          <div class="space-y-3">
+            <h3 class="font-bold text-amber-400 text-sm border-b border-slate-800 pb-2">2. Concise Implementation (Core 3 Lines)</h3>
+            <p class="text-slate-400">For each incoming observation $x$ at step $k = 1, 2, \dots, n$ (initialized with $k=0, \text{mean}=0, M=0$):</p>
+
+            <div class="bg-slate-900 p-4 rounded-xl border border-slate-800 font-mono text-xs space-y-1.5 text-slate-200">
+              <div class="text-slate-500">// Core 3-line recurrence update per observation x (at step k)</div>
+              <div class="text-emerald-400 font-semibold">const delta = x - mean;</div>
+              <div class="text-emerald-400 font-semibold">mean += delta / k;</div>
+              <div class="text-emerald-400 font-semibold">M += delta * (x - mean); <span class="text-slate-500 font-normal">// M = SS_k</span></div>
+              <div class="text-slate-500 pt-2">// Unbiased sampling variance: s2 = M / (k - 1)</div>
+            </div>
+
+            <div class="p-3 rounded-lg bg-slate-900/70 border border-slate-800/80 text-[11px] text-slate-400">
+              <strong class="text-slate-200">Why this matters:</strong> Unlike the textbook two-pass or naive one-pass formula $\frac{1}{n-1}\left(\sum x_i^2 - \frac{(\sum x_i)^2}{n}\right)$, Welford's update subtracts the running mean first, preventing <em>catastrophic cancellation</em> in floating-point arithmetic.
+            </div>
+          </div>
+
+          <!-- Interactive Numerical Stability Benchmark -->
+          <div class="p-4 bg-slate-900 rounded-xl border border-slate-800 space-y-3">
+            <div class="flex items-center justify-between">
+              <h4 class="text-xs font-bold text-white uppercase tracking-wider">Live Numerical Stability Benchmark</h4>
+              <button onclick="runNumericalTest()" class="px-3 py-1.5 bg-eth-blue hover:bg-blue-600 rounded-lg text-xs font-semibold text-white transition shadow">
+                ⚡ Re-run Test
+              </button>
+            </div>
+            <p class="text-[11px] text-slate-400">Dataset: $x_i = 10^9 + i$ for $i \in \{1, \dots, 10\}$ (exact sample variance $= 9.166667$):</p>
+            <div id="numericalTestOutput" class="font-mono text-[11px] text-slate-300 space-y-1 bg-slate-950 p-3 rounded-lg border border-slate-800">
+              Executing benchmark...
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         EXERCISE 2: HACKER PENETRATION SIMULATION & WELFORD ESTIMATORS
+         ===================================================================== -->
+    <section id="ex2" class="scroll-mt-20 bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-4">
+        <div>
+          <div class="text-[11px] font-mono uppercase tracking-wider text-emerald-400 font-semibold">Exercise 2 · Part A</div>
+          <h2 class="text-xl font-bold text-white">Sampling Mean & Variance Across $m$ Hackers and $n$ Systems</h2>
+          <p class="text-xs text-slate-400 mt-0.5">Each penetration attempt receives a score in $[0, 10]$ drawn from a fixed distribution with theoretical mean $\mu$ and variance $\sigma^2$.</p>
+        </div>
+        <button onclick="runAllEx2()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-bold text-xs rounded-xl transition shadow">
+          ▶ Simulate New Trajectories
+        </button>
+      </div>
+
+      <!-- Controls + Trajectories Chart -->
+      <div class="grid grid-cols-1 lg:grid-cols-4 gap-4">
+        <div class="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-4">
+          <div>
+            <label class="text-xs uppercase tracking-wider text-slate-400 font-semibold mb-1.5 block">Score Distribution $[0, 10]$</label>
+            <select id="distSelect" onchange="runAllEx2()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs font-mono text-slate-200 focus:outline-none focus:border-eth-blue">
+              <option value="discreteUniform">Discrete Uniform {0, 1, ..., 10}</option>
+              <option value="continuousUniform">Continuous Uniform [0, 10]</option>
+              <option value="triangular">Triangular [0, 10] (Mode = 5)</option>
+              <option value="binomial">Binomial B(10, p = 0.4)</option>
+            </select>
+          </div>
+
+          <div>
+            <div class="flex justify-between items-center mb-1">
+              <label class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Systems ($n$)</label>
+              <span id="hackerNDisp" class="text-xs font-mono text-emerald-400 font-bold">100</span>
+            </div>
+            <input type="range" id="hackerN" min="10" max="1000" step="10" value="100" oninput="runHackerSimulation()" class="w-full h-2 bg-slate-800 rounded appearance-none cursor-pointer accent-emerald-500">
+          </div>
+
+          <div>
+            <div class="flex justify-between items-center mb-1">
+              <label class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Hackers ($m$)</label>
+              <span id="hackerMDisp" class="text-xs font-mono text-eth-blue font-bold">500</span>
+            </div>
+            <input type="range" id="hackerM" min="50" max="2000" step="50" value="500" oninput="runHackerSimulation()" class="w-full h-2 bg-slate-800 rounded appearance-none cursor-pointer accent-eth-blue">
+          </div>
+
+          <div class="p-3 bg-slate-900 rounded-lg border border-slate-800 text-xs space-y-1.5 font-mono">
+            <div class="text-slate-400 uppercase font-sans text-[10px] font-bold tracking-wider">Theoretical Parameters</div>
+            <div class="flex justify-between">
+              <span>Mean ($\mu$):</span>
+              <span id="theoMeanDisp" class="text-emerald-400 font-bold">5.0000</span>
+            </div>
+            <div class="flex justify-between">
+              <span>Variance ($\sigma^2$):</span>
+              <span id="theoVarDisp" class="text-rose-400 font-bold">10.0000</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Running Mean Trajectories Plot -->
+        <div class="lg:col-span-3 bg-slate-950 p-4 rounded-xl border border-slate-800 flex flex-col justify-between">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <h3 class="text-xs uppercase tracking-wider text-slate-300 font-semibold">Welford Running Sample Mean Trajectories ($\bar{X}_{j,i}$ over $i = 1 \dots n$ systems)</h3>
+            <span class="text-[11px] font-mono text-slate-400">Dashed line = Theoretical $\mu$</span>
+          </div>
+          <div class="relative h-64 w-full">
+            <canvas id="trajectoryLineChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Comparison Summary Cards: Empirical Grand Averages vs Theoretical Parameters -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-slate-950 p-4 rounded-xl border border-slate-800">
+          <div class="text-[11px] text-slate-400 uppercase font-semibold">Avg of Sampling Means ($\overline{\bar{X}}$)</div>
+          <div id="cardEmpMean" class="text-xl font-mono font-bold text-emerald-400 mt-1">—</div>
+          <div id="cardDiffMean" class="text-[11px] font-mono text-slate-400 mt-1">Theoretical $\mu$: —</div>
+        </div>
+        <div class="bg-slate-950 p-4 rounded-xl border border-slate-800">
+          <div class="text-[11px] text-slate-400 uppercase font-semibold">Avg of Sampling Variances ($\overline{s^2}$)</div>
+          <div id="cardEmpVar" class="text-xl font-mono font-bold text-rose-400 mt-1">—</div>
+          <div id="cardDiffVar" class="text-[11px] font-mono text-slate-400 mt-1">Theoretical $\sigma^2$: —</div>
+        </div>
+        <div class="bg-slate-950 p-4 rounded-xl border border-slate-800">
+          <div class="text-[11px] text-slate-400 uppercase font-semibold">Empirical $Var(\bar{X})$ across $m$</div>
+          <div id="cardVarOfMeans" class="text-xl font-mono font-bold text-eth-blue mt-1">—</div>
+          <div id="cardTheoVarOfMeans" class="text-[11px] font-mono text-slate-400 mt-1">Theoretical $\sigma^2/n$: —</div>
+        </div>
+        <div class="bg-slate-950 p-4 rounded-xl border border-slate-800">
+          <div class="text-[11px] text-slate-400 uppercase font-semibold">Empirical $Var(s^2)$ across $m$</div>
+          <div id="cardVarOfVars" class="text-xl font-mono font-bold text-purple-400 mt-1">—</div>
+          <div class="text-[11px] font-mono text-slate-400 mt-1">Dispersion of variance estimates</div>
+        </div>
+      </div>
+
+      <!-- Dual Histograms -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="bg-slate-950 p-4 rounded-xl border border-slate-800">
+          <div class="flex justify-between items-center mb-2">
+            <h3 class="text-xs uppercase tracking-wider text-eth-blue font-semibold">Histogram of Sampling Means ($\bar{X}_j$)</h3>
+            <span class="text-[11px] font-mono text-slate-400" id="empMeanAvg">—</span>
+          </div>
+          <div class="relative h-52 w-full"><canvas id="histSamplingMeans"></canvas></div>
+          <p class="text-[11px] text-slate-400 mt-2">Centered at $E[\bar{X}] = \mu$ with spread $Var(\bar{X}) = \frac{\sigma^2}{n}$ (bell-shaped by CLT).</p>
+        </div>
+
+        <div class="bg-slate-950 p-4 rounded-xl border border-slate-800">
+          <div class="flex justify-between items-center mb-2">
+            <h3 class="text-xs uppercase tracking-wider text-purple-400 font-semibold">Histogram of Sampling Variances ($s_j^2$)</h3>
+            <span class="text-[11px] font-mono text-slate-400" id="empVarAvg">—</span>
+          </div>
+          <div class="relative h-52 w-full"><canvas id="histSamplingVars"></canvas></div>
+          <p class="text-[11px] text-slate-400 mt-2">Centered at $E[s^2] = \sigma^2$ (unbiased estimator due to Bessel's $n-1$ denominator).</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         EXERCISE 2 · PART B: EFFECT OF INCREASING n ON VARIABILITY
+         ===================================================================== -->
+    <section id="variability" class="scroll-mt-20 bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
+        <div>
+          <div class="text-[11px] font-mono uppercase tracking-wider text-purple-400 font-semibold">Exercise 2 · Part B</div>
+          <h2 class="text-xl font-bold text-white">Effect of Increasing $n$ (Systems Attempted) on Variability</h2>
+          <p class="text-xs text-slate-400 mt-0.5">Monte Carlo comparison across $n \in \{10, 50, 200, 1000\}$ with $m = 1000$ hackers using the selected distribution.</p>
+        </div>
+        <button onclick="runVariabilityExperiment()" class="px-4 py-2 bg-purple-600 hover:bg-purple-500 font-bold text-xs text-white rounded-xl transition shadow">
+          🧪 Re-run Multi-$n$ Experiment
+        </button>
+      </div>
+
+      <!-- Multi-N Comparison Table -->
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs border border-slate-800 rounded-xl overflow-hidden">
+          <thead class="bg-slate-950 text-slate-300 font-semibold border-b border-slate-800">
+            <tr>
+              <th class="py-3 px-4">Systems ($n$)</th>
+              <th class="py-3 px-4 text-emerald-400">Avg of Sample Means $\overline{\bar{X}}$</th>
+              <th class="py-3 px-4 text-emerald-300">Empirical $Var(\bar{X})$</th>
+              <th class="py-3 px-4 text-sky-300">Theoretical $\sigma^2 / n$</th>
+              <th class="py-3 px-4 text-rose-400">Avg of Sample Vars $\overline{s^2}$</th>
+              <th class="py-3 px-4 text-rose-300">Empirical $Var(s^2)$</th>
+            </tr>
+          </thead>
+          <tbody id="variabilityTableBody" class="divide-y divide-slate-800/80 bg-slate-950/60 font-mono text-[11px]">
+            <tr><td colspan="6" class="py-4 text-center text-slate-500 font-sans">Generating experiment results...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Variance Decay Charts -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="bg-slate-950 p-4 rounded-xl border border-slate-800">
+          <h3 class="text-xs uppercase tracking-wider text-emerald-400 font-semibold mb-2">Variance of Sampling Means $Var(\bar{X})$ vs. $n$</h3>
+          <div class="relative h-52 w-full"><canvas id="varMeansChart"></canvas></div>
+          <p class="text-[11px] text-slate-400 mt-2">Follows $Var(\bar{X}) = \frac{\sigma^2}{n} \to 0$ as $n \to \infty$ (Law of Large Numbers).</p>
+        </div>
+
+        <div class="bg-slate-950 p-4 rounded-xl border border-slate-800">
+          <h3 class="text-xs uppercase tracking-wider text-rose-400 font-semibold mb-2">Variance of Sampling Variances $Var(s^2)$ vs. $n$</h3>
+          <div class="relative h-52 w-full"><canvas id="varVarsChart"></canvas></div>
+          <p class="text-[11px] text-slate-400 mt-2">Decays at rate $\mathcal{O}(1/n)$: $Var(s^2) = \frac{1}{n}\left(\mu_4 - \frac{n-3}{n-1}\sigma^4\right) \to 0$.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         EXERCISE 2 · PART C: CONCLUSIONS & INFERENTIAL STATISTICS
+         ===================================================================== -->
+    <section id="theory" class="scroll-mt-20 bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-6">
+      <div class="border-b border-slate-800 pb-4">
+        <div class="text-[11px] font-mono uppercase tracking-wider text-amber-400 font-semibold">Exercise 2 · Part C</div>
+        <h2 class="text-xl font-bold text-white">Conclusions & Significance in Inferential Statistics</h2>
+        <p class="text-xs text-slate-400 mt-0.5">Theoretical synthesis answering the homework's analytical questions.</p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 text-xs text-slate-300 leading-relaxed">
+        <!-- Question 1 -->
+        <div class="p-5 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
+          <h3 class="font-bold text-emerald-400 text-sm border-b border-slate-800 pb-2">1. Comparison with $\mu$ & $\sigma^2$ (Unbiasedness)</h3>
+          <p>
+            Averaging the sampling means $\overline{\bar{X}} = \frac{1}{m}\sum_{j=1}^m \bar{X}_j$ and sampling variances $\overline{s^2} = \frac{1}{m}\sum_{j=1}^m s_j^2$ across $m$ hackers converges closely to the true population parameters $\mu$ and $\sigma^2$:
+          </p>
+          <div class="p-2.5 bg-slate-900 rounded font-mono text-center text-emerald-400">
+            $$ E[\bar{X}] = \mu, \qquad E[s^2] = \sigma^2 $$
+          </div>
+          <p>
+            <strong>Conclusion:</strong> Both $\bar{X}$ and $s^2$ (using Bessel's correction $n-1$) are <strong>unbiased estimators</strong>. Using $n$ instead of $n-1$ would systematically underestimate $\sigma^2$ by a factor of $\frac{n-1}{n}$.
+          </p>
+        </div>
+
+        <!-- Question 2 -->
+        <div class="p-5 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
+          <h3 class="font-bold text-eth-blue text-sm border-b border-slate-800 pb-2">2. Why This Matters in Inferential Statistics</h3>
+          <p>
+            In practice, we only observe a single finite sample ($m=1$ experiment of size $n$) and never know the true underlying distribution $(\mu, \sigma^2)$:
+          </p>
+          <ul class="list-disc list-inside space-y-1.5 text-slate-400">
+            <li><strong class="text-slate-200">Reliable Point Estimation:</strong> Unbiasedness guarantees no systematic drift away from true population parameters.</li>
+            <li><strong class="text-slate-200">Uncertainty Quantification:</strong> Knowing $Var(\bar{X}) = \frac{\sigma^2}{n}$ lets us estimate the standard error $SE = \frac{s}{\sqrt{n}}$ from a single sample.</li>
+            <li><strong class="text-slate-200">Confidence Intervals & Hypothesis Tests:</strong> Combined with the Central Limit Theorem, $\bar{X} \pm z_{\alpha/2}\frac{s}{\sqrt{n}}$ bounds the unknown $\mu$.</li>
+          </ul>
+        </div>
+
+        <!-- Question 3 -->
+        <div class="p-5 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
+          <h3 class="font-bold text-purple-400 text-sm border-b border-slate-800 pb-2">3. How Increasing $n$ Affects Variability</h3>
+          <p>
+            Increasing the number of attempted systems $n$ per hacker leaves the expected values ($\mu$ and $\sigma^2$) unchanged, while sharply reducing estimator dispersion:
+          </p>
+          <div class="p-2.5 bg-slate-900 rounded font-mono text-center text-amber-400 space-y-1">
+            $$ Var(\bar{X}) = \frac{\sigma^2}{n} \propto \frac{1}{n}, \qquad Var(s^2) \propto \frac{1}{n-1} $$
+          </div>
+          <p>
+            <strong>Consistency:</strong> As $n \to \infty$, both distributions collapse into sharp spikes around $\mu$ and $\sigma^2$. Every individual hacker's empirical mean and variance become highly precise estimates of the true process.
+          </p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    /* ==========================================================================
+       1. KATEX RENDER HELPER
+       ========================================================================== */
+    function renderAllMath() {
+      if (window.renderMathInElement) {
+        renderMathInElement(document.body, {
+          delimiters: [
+            { left: '$$', right: '$$', display: true },
+            { left: '$', right: '$', display: false }
+          ]
+        });
+      }
+    }
+
+    /* ==========================================================================
+       2. EXERCISE 1: WELFORD'S ALGORITHM & NUMERICAL STABILITY TEST
+       ========================================================================== */
+    class Welford {
+      constructor() {
+        this.k = 0;
+        this.mean = 0;
+        this.M = 0; // Sum of Squares (SS_k)
+      }
+      update(x) {
+        this.k++;
+        const delta = x - this.mean;
+        this.mean += delta / this.k;
+        this.M += delta * (x - this.mean); // Core 3-line recurrence
+      }
+      get sampleVariance() { return this.k > 1 ? this.M / (this.k - 1) : 0; }
+      get populationVariance() { return this.k > 0 ? this.M / this.k : 0; }
+    }
+
+    function runNumericalTest() {
+      const out = document.getElementById('numericalTestOutput');
+      const offset = 1e9;
+      const data = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(v => offset + v);
+      const trueVar = 9.166666666666666; // Exact variance of 1..10
+
+      // 1. Welford single-pass
+      const w = new Welford();
+      data.forEach(x => w.update(x));
+      const welfordVar = w.sampleVariance;
+
+      // 2. Naive one-pass formula: (sum(x^2) - (sum(x))^2 / n) / (n - 1)
+      let sum = 0, sumSq = 0;
+      data.forEach(x => { sum += x; sumSq += x * x; });
+      const naiveVar = (sumSq - (sum * sum) / data.length) / (data.length - 1);
+
+      out.innerHTML = `
+        <div class="text-emerald-400">✔ Exact Theoretical Sample Variance: <strong>${trueVar.toFixed(6)}</strong></div>
+        <div class="text-emerald-300">✔ Welford's Recurrence Result: <strong>${welfordVar.toFixed(6)}</strong> (Abs Error: ${Math.abs(welfordVar - trueVar).toExponential(2)})</div>
+        <div class="text-rose-400">✘ Naive Formula (Catastrophic Cancellation): <strong>${naiveVar.toFixed(6)}</strong> (Abs Error: ${Math.abs(naiveVar - trueVar).toFixed(4)})</div>
+      `;
+    }
+
+    /* ==========================================================================
+       3. PROBABILITY DISTRIBUTIONS ON [0, 10] FOR EXERCISE 2
+       ========================================================================== */
+    const DISTRIBUTIONS = {
+      discreteUniform: {
+        name: "Discrete Uniform {0..10}",
+        sample: () => Math.floor(Math.random() * 11),
+        mean: 5.0,
+        var: 10.0 // ((10 - 0 + 1)^2 - 1) / 12 = 120 / 12 = 10.0
+      },
+      continuousUniform: {
+        name: "Continuous Uniform [0, 10]",
+        sample: () => Math.random() * 10,
+        mean: 5.0,
+        var: 100 / 12 // (10 - 0)^2 / 12 = 8.333333
+      },
+      triangular: {
+        name: "Triangular [0, 10] Mode=5",
+        sample: () => (Math.random() + Math.random()) * 5,
+        mean: 5.0,
+        var: 100 / 24 // (a^2 + b^2 + c^2 - ab - ac - bc) / 18 = 75 / 18 = 4.166667
+      },
+      binomial: {
+        name: "Binomial B(10, p=0.4)",
+        sample: () => {
+          let successes = 0;
+          for (let i = 0; i < 10; i++) if (Math.random() < 0.4) successes++;
+          return successes;
+        },
+        mean: 4.0, // n*p = 4
+        var: 2.4   // n*p*(1-p) = 2.4
+      }
+    };
+
+    /* ==========================================================================
+       4. CHART.JS CONFIGURATION & SIMULATION LOGIC
+       ========================================================================== */
+    Chart.defaults.color = '#94a3b8';
+    Chart.defaults.font.family = 'Inter';
+
+    let charts = {
+      trajLine: null,
+      histMeans: null,
+      histVars: null,
+      varMeans: null,
+      varVars: null
+    };
+
+    function destroyChart(name) {
+      if (charts[name]) {
+        charts[name].destroy();
+        charts[name] = null;
+      }
+    }
+
+    function computeHistogram(data, binsCount) {
+      let min = Math.min(...data);
+      let max = Math.max(...data);
+      if (min === max) { max += 1; min -= 1; }
+
+      const step = (max - min) / binsCount;
+      const bins = new Array(binsCount).fill(0);
+
+      data.forEach(val => {
+        let idx = Math.floor((val - min) / step);
+        if (idx >= binsCount) idx = binsCount - 1;
+        bins[idx]++;
+      });
+
+      const labels = Array.from({ length: binsCount }, (_, i) => (min + (i + 0.5) * step).toFixed(2));
+      return { labels, bins };
+    }
+
+    function runHackerSimulation() {
+      const distKey = document.getElementById('distSelect').value;
+      const dist = DISTRIBUTIONS[distKey];
+      const n = parseInt(document.getElementById('hackerN').value);
+      const m = parseInt(document.getElementById('hackerM').value);
+
+      document.getElementById('hackerNDisp').textContent = n;
+      document.getElementById('hackerMDisp').textContent = m;
+      document.getElementById('theoMeanDisp').textContent = dist.mean.toFixed(4);
+      document.getElementById('theoVarDisp').textContent = dist.var.toFixed(4);
+
+      const trajectories = [];
+      const sampleMeans = [];
+      const sampleVars = [];
+
+      for (let j = 0; j < m; j++) {
+        const welf = new Welford();
+        const traj = [];
+        for (let step = 1; step <= n; step++) {
+          welf.update(dist.sample());
+          traj.push(welf.mean);
+        }
+        trajectories.push(traj);
+        sampleMeans.push(welf.mean);
+        sampleVars.push(welf.sampleVariance);
+      }
+
+      // Grand averages across m hackers
+      const grandAvgMean = sampleMeans.reduce((a, b) => a + b, 0) / m;
+      const grandAvgVar = sampleVars.reduce((a, b) => a + b, 0) / m;
+
+      // Variability across m hackers
+      const varOfMeans = sampleMeans.reduce((a, b) => a + Math.pow(b - grandAvgMean, 2), 0) / (m - 1);
+      const varOfVars = sampleVars.reduce((a, b) => a + Math.pow(b - grandAvgVar, 2), 0) / (m - 1);
+
+      // Update summary cards
+      document.getElementById('cardEmpMean').textContent = grandAvgMean.toFixed(4);
+      document.getElementById('cardDiffMean').textContent = `μ = ${dist.mean.toFixed(4)} (|Δ| = ${Math.abs(grandAvgMean - dist.mean).toFixed(4)})`;
+
+      document.getElementById('cardEmpVar').textContent = grandAvgVar.toFixed(4);
+      document.getElementById('cardDiffVar').textContent = `σ² = ${dist.var.toFixed(4)} (|Δ| = ${Math.abs(grandAvgVar - dist.var).toFixed(4)})`;
+
+      document.getElementById('cardVarOfMeans').textContent = varOfMeans.toFixed(5);
+      document.getElementById('cardTheoVarOfMeans').textContent = `σ²/n = ${(dist.var / n).toFixed(5)}`;
+
+      document.getElementById('cardVarOfVars').textContent = varOfVars.toFixed(4);
+
+      document.getElementById('empMeanAvg').textContent = `Grand Avg: ${grandAvgMean.toFixed(4)}`;
+      document.getElementById('empVarAvg').textContent = `Grand Avg: ${grandAvgVar.toFixed(4)}`;
+
+      // Plot running mean trajectories (up to 40 hackers for clarity + theoretical reference line)
+      destroyChart('trajLine');
+      const ctxLine = document.getElementById('trajectoryLineChart').getContext('2d');
+      const displayM = Math.min(m, 40);
+      const stepLabels = Array.from({ length: n }, (_, i) => i + 1);
+
+      const datasets = trajectories.slice(0, displayM).map((traj, idx) => ({
+        label: `Hacker ${idx + 1}`,
+        data: traj,
+        borderColor: 'rgba(98, 126, 234, 0.32)',
+        borderWidth: 1.2,
+        pointRadius: 0,
+        fill: false,
+        tension: 0
+      }));
+
+      datasets.push({
+        label: 'Theoretical μ',
+        data: new Array(n).fill(dist.mean),
+        borderColor: '#22c55e',
+        borderWidth: 2,
+        borderDash: [6, 4],
+        pointRadius: 0,
+        fill: false
+      });
+
+      charts.trajLine = new Chart(ctxLine, {
+        type: 'line',
+        data: { labels: stepLabels, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          plugins: { legend: { display: false }, tooltip: { enabled: false } },
+          scales: {
+            x: { title: { display: true, text: 'System Attempt Index (i = 1 ... n)' }, grid: { color: '#1e293b' } },
+            y: { title: { display: true, text: 'Running Sample Mean' }, min: 0, max: 10, grid: { color: '#1e293b' } }
+          }
+        }
+      });
+
+      // Plot Histograms
+      const plotHist = (name, canvasId, data, color) => {
+        destroyChart(name);
+        const hist = computeHistogram(data, 22);
+        const ctx = document.getElementById(canvasId).getContext('2d');
+        charts[name] = new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels: hist.labels,
+            datasets: [{ data: hist.bins, backgroundColor: color, borderRadius: 2 }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { ticks: { maxRotation: 0, font: { size: 9 } }, grid: { display: false } },
+              y: { beginAtZero: true, grid: { color: '#1e293b' }, ticks: { font: { size: 9 } } }
+            }
+          }
+        });
+      };
+
+      plotHist('histMeans', 'histSamplingMeans', sampleMeans, 'rgba(98, 126, 234, 0.85)');
+      plotHist('histVars', 'histSamplingVars', sampleVars, 'rgba(168, 85, 247, 0.85)');
+    }
+
+    /* ==========================================================================
+       5. MULTI-N VARIABILITY EXPERIMENT
+       ========================================================================== */
+    function runVariabilityExperiment() {
+      const distKey = document.getElementById('distSelect').value;
+      const dist = DISTRIBUTIONS[distKey];
+      const nValues = [10, 50, 200, 1000];
+      const m = 1000;
+
+      const results = nValues.map(n => {
+        const means = [];
+        const vars = [];
+        for (let j = 0; j < m; j++) {
+          const welf = new Welford();
+          for (let step = 0; step < n; step++) {
+            welf.update(dist.sample());
+          }
+          means.push(welf.mean);
+          vars.push(welf.sampleVariance);
+        }
+
+        const avgMean = means.reduce((a, b) => a + b, 0) / m;
+        const avgVar = vars.reduce((a, b) => a + b, 0) / m;
+
+        const varOfMeans = means.reduce((a, b) => a + Math.pow(b - avgMean, 2), 0) / (m - 1);
+        const varOfVars = vars.reduce((a, b) => a + Math.pow(b - avgVar, 2), 0) / (m - 1);
+        const theoreticalVarOfMeans = dist.var / n;
+
+        return { n, avgMean, varOfMeans, theoreticalVarOfMeans, avgVar, varOfVars };
+      });
+
+      // Populate Table
+      const tbody = document.getElementById('variabilityTableBody');
+      tbody.innerHTML = results.map(r => `
+        <tr class="hover:bg-slate-900/50 transition">
+          <td class="py-2.5 px-4 font-bold text-white">n = ${r.n}</td>
+          <td class="py-2.5 px-4 text-emerald-400 font-bold">${r.avgMean.toFixed(4)}</td>
+          <td class="py-2.5 px-4 text-emerald-300">${r.varOfMeans.toFixed(6)}</td>
+          <td class="py-2.5 px-4 text-sky-300">${r.theoreticalVarOfMeans.toFixed(6)}</td>
+          <td class="py-2.5 px-4 text-rose-400 font-bold">${r.avgVar.toFixed(4)}</td>
+          <td class="py-2.5 px-4 text-rose-300">${r.varOfVars.toFixed(6)}</td>
+        </tr>
+      `).join('');
+
+      // Chart 1: Var(X_bar) vs n
+      destroyChart('varMeans');
+      const ctxVM = document.getElementById('varMeansChart').getContext('2d');
+      charts.varMeans = new Chart(ctxVM, {
+        type: 'line',
+        data: {
+          labels: nValues.map(n => `n = ${n}`),
+          datasets: [
+            { label: 'Empirical Var(X̄)', data: results.map(r => r.varOfMeans), borderColor: '#22c55e', backgroundColor: 'rgba(34, 197, 94, 0.2)', fill: true, tension: 0.25 },
+            { label: 'Theoretical σ² / n', data: results.map(r => r.theoreticalVarOfMeans), borderColor: '#38bdf8', borderDash: [5, 5], fill: false, tension: 0.25 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: '#cbd5e1', font: { size: 10 } } } },
+          scales: {
+            x: { grid: { color: '#1e293b' } },
+            y: { grid: { color: '#1e293b' }, beginAtZero: true }
+          }
+        }
+      });
+
+      // Chart 2: Var(s^2) vs n
+      destroyChart('varVars');
+      const ctxVV = document.getElementById('varVarsChart').getContext('2d');
+      charts.varVars = new Chart(ctxVV, {
+        type: 'line',
+        data: {
+          labels: nValues.map(n => `n = ${n}`),
+          datasets: [
+            { label: 'Empirical Var(s²)', data: results.map(r => r.varOfVars), borderColor: '#f43f5e', backgroundColor: 'rgba(244, 63, 94, 0.2)', fill: true, tension: 0.25 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: '#cbd5e1', font: { size: 10 } } } },
+          scales: {
+            x: { grid: { color: '#1e293b' } },
+            y: { grid: { color: '#1e293b' }, beginAtZero: true }
+          }
+        }
+      });
+    }
+
+    function runAllEx2() {
+      runHackerSimulation();
+      runVariabilityExperiment();
+    }
+
+    /* ==========================================================================
+       INITIALIZE ON LOAD
+       ========================================================================== */
+    window.addEventListener('DOMContentLoaded', () => {
+      runNumericalTest();
+      runAllEx2();
+      renderAllMath();
+    });
+  </script>
+</body>
+</html>
