@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Homework 6 — Modes of Convergence &amp; Bayesian Statistical Inference</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- KaTeX -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: { 50: '#f0fdf4', 500: '#22c55e', 600: '#16a34a' },
+            eth: { blue: '#627EEA', purple: '#8A5FFF', dark: '#0f172a' }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600&family=Inter:wght@300;400;500;600;700&display=swap');
+    body { font-family: 'Inter', sans-serif; }
+    code, pre, .font-mono { font-family: 'Fira Code', monospace; }
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #475569; border-radius: 4px; }
+    .custom-scroll::-webkit-scrollbar-track { background: #1e293b; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col antialiased">
+
+  <!-- Sticky Single-Page Header -->
+  <header class="border-b border-slate-800 bg-slate-900/85 backdrop-blur sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-4 py-3 sm:px-6 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-eth-blue to-purple-500 flex items-center justify-center shadow-lg shadow-eth-blue/20">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold tracking-tight text-white flex items-center gap-2">
+            Cybersecurity Stochastic Lab
+            <span class="text-xs px-2 py-0.5 rounded-full bg-eth-blue/20 text-eth-blue border border-eth-blue/30 font-medium">Homework 6</span>
+          </h1>
+          <p class="text-xs text-slate-400">Modes of Convergence (LLN, CLT, $\sqrt{n}$ Scaling) &amp; Bayesian Statistical Inference</p>
+        </div>
+      </div>
+
+      <!-- Quick Section Jump Links -->
+      <nav class="flex flex-wrap gap-1 bg-slate-800/90 p-1 rounded-xl text-xs font-medium border border-slate-700/60">
+        <a href="#convergence" class="px-3 py-1.5 rounded-lg bg-eth-blue/20 text-eth-blue hover:bg-eth-blue hover:text-white transition">
+          1. Modes of Convergence
+        </a>
+        <a href="#sqrtn" class="px-3 py-1.5 rounded-lg text-slate-300 hover:bg-slate-700 hover:text-white transition">
+          2. $\sqrt{n}$ &amp; Variance
+        </a>
+        <a href="#bayes" class="px-3 py-1.5 rounded-lg text-slate-300 hover:bg-slate-700 hover:text-white transition">
+          3. Bayes Updating
+        </a>
+        <a href="#bayes-examples" class="px-3 py-1.5 rounded-lg text-slate-300 hover:bg-slate-700 hover:text-white transition">
+          4. Examples &amp; Limits
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 space-y-8">
+
+    <!-- =====================================================================
+         SECTION 1: MODES OF CONVERGENCE IN PROBABILITY THEORY (LLN & CLT)
+         ===================================================================== -->
+    <section id="convergence" class="scroll-mt-20 bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-4">
+        <div>
+          <div class="text-[11px] font-mono uppercase tracking-wider text-eth-blue font-semibold">Part 1 · Asymptotic Probability Theory</div>
+          <h2 class="text-xl font-bold text-white">Modes of Convergence &amp; Their Roles in LLN and CLT</h2>
+          <p class="text-xs text-slate-400 mt-0.5">Comparing Almost Sure, Mean-Square ($L^2$), In Probability, and In Distribution convergence across asymptotic theorems.</p>
+        </div>
+        <button onclick="runConvergenceSim()" class="px-4 py-2 bg-eth-blue hover:bg-blue-600 text-white font-bold text-xs rounded-xl transition shadow">
+          ▶ Simulate Trajectories
+        </button>
+      </div>
+
+      <!-- Implication Hierarchy Banner -->
+      <div class="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+        <div class="text-[11px] font-mono uppercase tracking-wider text-amber-400 font-semibold">Logical Implication Hierarchy</div>
+        <div class="text-xs text-slate-200 font-mono text-center overflow-x-auto py-1">
+          $$ X_n \xrightarrow{\text{a.s.}} X \;\Longrightarrow\; X_n \xrightarrow{p} X \;\Longrightarrow\; X_n \xrightarrow{d} X \qquad \text{and} \qquad X_n \xrightarrow{L^2} X \;\Longrightarrow\; X_n \xrightarrow{p} X $$
+        </div>
+        <p class="text-[11px] text-slate-400 leading-relaxed">
+          <strong class="text-slate-200">Key Relations:</strong> Convergence in $L^2$ implies convergence in probability via Chebyshev's inequality $P(|X_n - X| &gt; \varepsilon) \le \mathbb{E}[|X_n - X|^2]/\varepsilon^2$. Neither a.s. nor $L^2$ implies the other in general. Conversely, $X_n \xrightarrow{d} c$ (a constant) implies $X_n \xrightarrow{p} c$, and Skorokhod's / Riesz's theorems extract a.s. convergent subsequences from $X_n \xrightarrow{p} X$.
+        </p>
+      </div>
+
+      <!-- 4 Modes Comparison Table -->
+      <div class="overflow-x-auto custom-scroll">
+        <table class="w-full text-left text-xs border border-slate-800 rounded-xl overflow-hidden">
+          <thead class="bg-slate-950 text-slate-300 font-semibold border-b border-slate-800">
+            <tr>
+              <th class="py-3 px-4 text-eth-blue">Mode &amp; Notation</th>
+              <th class="py-3 px-4">Formal Definition</th>
+              <th class="py-3 px-4">Probabilistic Intuition</th>
+              <th class="py-3 px-4 text-emerald-400">Role in LLN, CLT &amp; Statistics</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-800/80 bg-slate-950/60 text-slate-300">
+            <tr class="hover:bg-slate-900/50 transition">
+              <td class="py-3 px-4 font-bold text-white whitespace-nowrap">
+                1. Almost Sure (a.s.)<br>
+                <span class="font-mono text-emerald-400 text-[11px]">$X_n \xrightarrow{\text{a.s.}} X$</span>
+              </td>
+              <td class="py-3 px-4 font-mono text-[11px]">
+                $P\big(\{\omega \in \Omega : \lim_{n\to\infty} X_n(\omega) = X(\omega)\}\big) = 1$
+              </td>
+              <td class="py-3 px-4">
+                Pointwise convergence of individual sample trajectories $\omega$ outside a null set of probability $0$. After some finite $N(\omega)$, $|X_n(\omega)-X(\omega)| &lt; \varepsilon$ forever.
+              </td>
+              <td class="py-3 px-4">
+                <strong class="text-white">Strong LLN (Kolmogorov):</strong> For i.i.d. $X_i$ with $\mathbb{E}[|X_1|] &lt; \infty$, $\bar{X}_n \xrightarrow{\text{a.s.}} \mu$. Guarantees almost every single long-run experiment converges to $\mu$.
+              </td>
+            </tr>
+            <tr class="hover:bg-slate-900/50 transition">
+              <td class="py-3 px-4 font-bold text-white whitespace-nowrap">
+                2. Mean-Square ($L^2$)<br>
+                <span class="font-mono text-purple-400 text-[11px]">$X_n \xrightarrow{L^2} X$</span>
+              </td>
+              <td class="py-3 px-4 font-mono text-[11px]">
+                $\lim_{n\to\infty} \mathbb{E}\big[|X_n - X|^2\big] = 0$
+              </td>
+              <td class="py-3 px-4">
+                Requires $\mathbb{E}[X_n^2] &lt; \infty$. Decomposes as $\text{MSE} = \text{Bias}^2(X_n) + \text{Var}(X_n) \to 0$, controlling tail energy and second moments.
+              </td>
+              <td class="py-3 px-4">
+                <strong class="text-white">$L^2$ LLN &amp; Estimator Risk:</strong> When $\sigma^2 &lt; \infty$, $\mathbb{E}[(\bar{X}_n - \mu)^2] = \sigma^2/n \to 0$. Central to minimum-MSE estimation, Kalman filters, and $L^2$ Hilbert space projections.
+              </td>
+            </tr>
+            <tr class="hover:bg-slate-900/50 transition">
+              <td class="py-3 px-4 font-bold text-white whitespace-nowrap">
+                3. In Probability<br>
+                <span class="font-mono text-sky-400 text-[11px]">$X_n \xrightarrow{p} X$</span>
+              </td>
+              <td class="py-3 px-4 font-mono text-[11px]">
+                $\forall \varepsilon &gt; 0,\; \lim_{n\to\infty} P(|X_n - X| &gt; \varepsilon) = 0$
+              </td>
+              <td class="py-3 px-4">
+                At large fixed $n$, the probability of straying beyond $\varepsilon$ is tiny, though individual trajectories may still experience infinitely many rare spikes.
+              </td>
+              <td class="py-3 px-4">
+                <strong class="text-white">Weak LLN (Khinchin) &amp; Consistency:</strong> $\bar{X}_n \xrightarrow{p} \mu$. Defines <em>consistent estimators</em> ($\hat{\theta}_n \xrightarrow{p} \theta$) and underpins Slutsky's theorem ($s_n^2 \xrightarrow{p} \sigma^2$).
+              </td>
+            </tr>
+            <tr class="hover:bg-slate-900/50 transition">
+              <td class="py-3 px-4 font-bold text-white whitespace-nowrap">
+                4. In Distribution<br>
+                <span class="font-mono text-amber-400 text-[11px]">$X_n \xrightarrow{d} X$</span>
+              </td>
+              <td class="py-3 px-4 font-mono text-[11px]">
+                $\lim_{n\to\infty} F_{X_n}(x) = F_X(x)$ at all continuity points of $F_X$
+              </td>
+              <td class="py-3 px-4">
+                Weakest mode: depends only on marginal CDFs $F_{X_n}$, not on joint coupling on a shared probability space $\Omega$.
+              </td>
+              <td class="py-3 px-4">
+                <strong class="text-white">Central Limit Theorem (CLT):</strong> $\frac{\sqrt{n}(\bar{X}_n - \mu)}{\sigma} \xrightarrow{d} \mathcal{N}(0, 1)$. Enables approximate confidence intervals, $z$/$t$-tests, and asymptotic MLE inference.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Interactive Convergence Simulator -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 pt-2">
+        <!-- Controls (4 cols) -->
+        <div class="lg:col-span-4 bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-3.5">
+          <div>
+            <label class="text-xs uppercase tracking-wider text-slate-400 font-semibold mb-1 block">Stochastic Sequence</label>
+            <select id="convProcessSelect" onchange="runConvergenceSim()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs font-mono text-slate-200 focus:outline-none focus:border-eth-blue">
+              <option value="bernoulliMean">1. Sample Mean X̄ₙ — Bernoulli(p = 0.3)</option>
+              <option value="expMean">2. Sample Mean X̄ₙ — Exponential(λ = 1)</option>
+              <option value="uniformMean">3. Sample Mean X̄ₙ — Uniform[0, 10]</option>
+              <option value="spikeCounterexample">4. Counterexample: Bernoulli(1/n) [p &amp; L², NOT a.s.]</option>
+            </select>
+          </div>
+
+          <div>
+            <div class="flex justify-between items-center mb-1">
+              <label class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Max Steps ($n$)</label>
+              <span id="convNDisp" class="text-xs font-mono text-emerald-400 font-bold">200</span>
+            </div>
+            <input type="range" id="convN" min="40" max="600" step="20" value="200" oninput="runConvergenceSim()" class="w-full h-2 bg-slate-800 rounded appearance-none cursor-pointer accent-emerald-500">
+          </div>
+
+          <div>
+            <div class="flex justify-between items-center mb-1">
+              <label class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Tolerance Band ($\varepsilon$)</label>
+              <span id="convEpsDisp" class="text-xs font-mono text-amber-400 font-bold">0.15</span>
+            </div>
+            <input type="range" id="convEps" min="0.05" max="0.50" step="0.05" value="0.15" oninput="runConvergenceSim()" class="w-full h-2 bg-slate-800 rounded appearance-none cursor-pointer accent-amber-500">
+          </div>
+
+          <!-- Live Diagnostics Box -->
+          <div class="p-3 bg-slate-900 rounded-lg border border-slate-800 text-[11px] space-y-1.5 font-mono">
+            <div class="text-slate-400 uppercase font-sans text-[10px] font-bold">Asymptotic Metrics at Step $n$ ($M = 400$ paths)</div>
+            <div class="flex justify-between">
+              <span>Limit Target ($X$):</span>
+              <span id="convTargetDisp" class="text-emerald-400 font-bold">0.3000</span>
+            </div>
+            <div class="flex justify-between">
+              <span>Emp. $P(|X_n - X| &gt; \varepsilon)$:</span>
+              <span id="convProbDisp" class="text-sky-400 font-bold">—</span>
+            </div>
+            <div class="flex justify-between">
+              <span>Emp. $L^2$ Error $\mathbb{E}[(X_n-X)^2]$:</span>
+              <span id="convL2Disp" class="text-purple-400 font-bold">—</span>
+            </div>
+            <div id="convModeNote" class="text-[10px] font-sans text-slate-400 pt-1 border-t border-slate-800 leading-snug">
+              All 4 modes hold: $\bar{X}_n \xrightarrow{\text{a.s.}, L^2, p} \mu$ and $\sqrt{n}(\bar{X}_n - \mu)/\sigma \xrightarrow{d} \mathcal{N}(0,1)$.
+            </div>
+          </div>
+        </div>
+
+        <!-- Dual Visuals (8 cols) -->
+        <div class="lg:col-span-8 grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="bg-slate-950 p-4 rounded-xl border border-slate-800 flex flex-col justify-between">
+            <h3 id="convLeftChartTitle" class="text-xs uppercase tracking-wider text-emerald-400 font-semibold mb-2">Sample Paths (a.s.) &amp; $\pm\varepsilon$ Band ($p$)</h3>
+            <div class="relative h-56 w-full"><canvas id="convPathsChart"></canvas></div>
+            <p class="text-[11px] text-slate-400 mt-2">Tracks 25 sample paths $\omega$ against limit $X$ and $\pm\varepsilon$ tolerance bounds.</p>
+          </div>
+
+          <div class="bg-slate-950 p-4 rounded-xl border border-slate-800 flex flex-col justify-between">
+            <h3 id="convRightChartTitle" class="text-xs uppercase tracking-wider text-amber-400 font-semibold mb-2">CLT Distribution: $\sqrt{n}(\bar{X}_n - \mu)/\sigma$ vs. $\mathcal{N}(0,1)$</h3>
+            <div class="relative h-56 w-full"><canvas id="convDistChart"></canvas></div>
+            <p id="convRightCaption" class="text-[11px] text-slate-400 mt-2">Histogram of standardized sample means converging in distribution to $\mathcal{N}(0,1)$.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         SECTION 2: WHY √n APPEARS IN CONVERGENCE THEOREMS
+         ===================================================================== -->
+    <section id="sqrtn" class="scroll-mt-20 bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-6">
+      <div class="border-b border-slate-800 pb-4">
+        <div class="text-[11px] font-mono uppercase tracking-wider text-emerald-400 font-semibold">Part 2 · Variance Additivity &amp; Scaling Laws</div>
+        <h2 class="text-xl font-bold text-white">Why $\sqrt{n}$ Appears in Convergence Theorems: Variance Additivity &amp; Independence</h2>
+        <p class="text-xs text-slate-400 mt-0.5">Deriving the canonical $n^{-1/2}$ fluctuation scale from variance additivity under independence and examining what happens when independence fails.</p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 text-xs text-slate-300 leading-relaxed">
+        <!-- Mathematical Derivation Card -->
+        <div class="p-5 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
+          <h3 class="font-bold text-eth-blue text-sm border-b border-slate-800 pb-2">1. Additivity of Variance &amp; The Unique $\sqrt{n}$ Stabilization</h3>
+          <p>
+            Let $X_1, \dots, X_n$ be random variables with mean $\mu$ and finite variance $\sigma^2 &lt; \infty$, and let $S_n = \sum_{i=1}^n X_i$. In general, the variance of a sum includes all pairwise covariances:
+          </p>
+          <div class="p-2.5 bg-slate-900 rounded font-mono text-slate-200 text-center overflow-x-auto">
+            $$ \text{Var}(S_n) = \sum_{i=1}^n \text{Var}(X_i) + 2 \sum_{1 \le i &lt; j \le n} \text{Cov}(X_i, X_j) $$
+          </div>
+          <p>
+            <strong class="text-white">Role of Independence (or Uncorrelatedness):</strong> When $X_1, \dots, X_n$ are independent, $\text{Cov}(X_i, X_j) = 0$ for all $i \ne j$. Variance becomes <em>strictly additive</em> ($\mathcal{O}(n)$), so standard deviation grows as $\sqrt{n}$:
+          </p>
+          <div class="p-2.5 bg-slate-900 rounded font-mono text-emerald-400 text-center overflow-x-auto">
+            $$ \text{Var}(S_n) = n\sigma^2 \implies \text{SD}(S_n) = \sqrt{n}\,\sigma, \qquad \text{Var}(\bar{X}_n) = \frac{\sigma^2}{n} \implies \text{SE}(\bar{X}_n) = \frac{\sigma}{\sqrt{n}} $$
+          </div>
+          <p>
+            <strong class="text-white">Why $\sqrt{n}$ is the exact critical exponent:</strong> Multiplying $(\bar{X}_n - \mu)$ by $n^\alpha$ gives $\text{Var}\big(n^\alpha(\bar{X}_n - \mu)\big) = n^{2\alpha - 1}\sigma^2$:
+          </p>
+          <ul class="list-disc list-inside space-y-1 text-slate-400">
+            <li><strong class="text-slate-200">$\alpha &lt; 1/2$ (e.g., $\alpha = 0$):</strong> Variance $n^{2\alpha-1}\sigma^2 \to 0$; the distribution collapses to a spike at $0$ (LLN).</li>
+            <li><strong class="text-slate-200">$\alpha &gt; 1/2$ (e.g., $\alpha = 1$, centered sum $S_n - n\mu$):</strong> Variance $n^{2\alpha-1}\sigma^2 \to \infty$; fluctuations diverge.</li>
+            <li><strong class="text-emerald-300">$\alpha = 1/2$ ($\sqrt{n}$ scaling):</strong> Variance remains constant at $\sigma^2$, yielding the non-degenerate Gaussian limit $\sqrt{n}(\bar{X}_n - \mu) \xrightarrow{d} \mathcal{N}(0, \sigma^2)$ (CLT).</li>
+          </ul>
+        </div>
+
+        <!-- Interactive Scaling & Correlation Explorer -->
+        <div class="p-5 rounded-xl bg-slate-950 border border-slate-800 space-y-4 flex flex-col justify-between">
+          <div class="space-y-3">
+            <h3 class="font-bold text-purple-400 text-sm border-b border-slate-800 pb-2">2. Interactive $\sqrt{n}$ Scaling &amp; Failure Under Correlation</h3>
+            <p class="text-slate-400">
+              In statistical inference, $\text{SE}(\bar{X}_n) = \sigma/\sqrt{n}$ means doubling precision requires $4\times$ the sample size. If independence fails with equi-correlation $\text{Corr}(X_i, X_j) = \rho &gt; 0$, then $\text{Var}(\bar{X}_n) = \frac{\sigma^2}{n}[1 + (n-1)\rho] \to \rho\sigma^2 &gt; 0$: variance never vanishes and naive $\sqrt{n}$ confidence intervals severely undercover!
+            </p>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-900 p-3 rounded-lg border border-slate-800">
+              <div>
+                <div class="flex justify-between text-[11px] mb-1">
+                  <span class="text-slate-400 font-semibold">Scaling Exponent ($\alpha$ in $n^\alpha(\bar{X}_n-\mu)$)</span>
+                  <span id="alphaExpDisp" class="font-mono text-emerald-400 font-bold">0.50 (√n)</span>
+                </div>
+                <input type="range" id="alphaExpSlider" min="0" max="1" step="0.1" value="0.5" oninput="updateSqrtNChart()" class="w-full h-2 bg-slate-800 rounded appearance-none cursor-pointer accent-emerald-500">
+              </div>
+
+              <div>
+                <div class="flex justify-between text-[11px] mb-1">
+                  <span class="text-slate-400 font-semibold">Pairwise Correlation ($\rho$)</span>
+                  <span id="rhoCorrDisp" class="font-mono text-rose-400 font-bold">0.00 (Indep.)</span>
+                </div>
+                <input type="range" id="rhoCorrSlider" min="0" max="0.5" step="0.05" value="0" oninput="updateSqrtNChart()" class="w-full h-2 bg-slate-800 rounded appearance-none cursor-pointer accent-rose-500">
+              </div>
+            </div>
+          </div>
+
+          <div class="relative h-52 w-full">
+            <canvas id="sqrtNScalingChart"></canvas>
+          </div>
+          <div id="sqrtNDiagnosis" class="text-[11px] font-mono text-slate-300 bg-slate-900 p-2.5 rounded-lg border border-slate-800">
+            At α = 0.50 and ρ = 0.00: Var(n^α (X̄ₙ - μ)) = σ² = 1.000 (constant across all n).
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         SECTION 3: CONDITIONAL PROBABILITY, BAYES' THEOREM & UPDATING LAB
+         ===================================================================== -->
+    <section id="bayes" class="scroll-mt-20 bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-6">
+      <div class="border-b border-slate-800 pb-4">
+        <div class="text-[11px] font-mono uppercase tracking-wider text-purple-400 font-semibold">Part 3 · Bayesian Statistical Inference</div>
+        <h2 class="text-xl font-bold text-white">Conditional Probability, Bayes' Theorem &amp; Prior-to-Posterior Updating</h2>
+        <p class="text-xs text-slate-400 mt-0.5">How conditioning inverts $P(D \mid \theta)$ into $p(\theta \mid D)$ via the Prior, Likelihood, and Marginal Evidence.</p>
+      </div>
+
+      <!-- Conditional Probability & Bayes Architecture Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 text-xs text-slate-300 leading-relaxed">
+        <!-- Conditional Probability + Bayes Formula (5 cols) -->
+        <div class="lg:col-span-5 p-5 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
+          <h3 class="font-bold text-eth-blue text-sm border-b border-slate-800 pb-2">1. Conditional Probability &amp; Bayes' Theorem</h3>
+          <p>
+            <strong class="text-white">In Probability Theory:</strong> For events $A, B$ with $P(B) &gt; 0$, $P(A \mid B) = \frac{P(A \cap B)}{P(B)}$ restricts the sample space $\Omega$ to $B$ and renormalizes measure. Symmetrically, $P(A \cap B) = P(B \mid A)P(A) = P(A \mid B)P(B)$.
+          </p>
+          <p>
+            <strong class="text-white">In Statistics:</strong> Frequentist inference conditions on a fixed unknown parameter $\theta$ to study data distributions $P(D \mid \theta)$. Bayesian inference places a probability distribution over $\theta$ and conditions on observed data $D$:
+          </p>
+          <div class="p-3 bg-slate-900 rounded-lg border border-eth-blue/30 font-mono text-emerald-400 text-center overflow-x-auto">
+            $$ p(\theta \mid D) = \frac{P(D \mid \theta)\,p(\theta)}{P(D)} = \frac{P(D \mid \theta)\,p(\theta)}{\int_{\Theta} P(D \mid \tilde{\theta})\,p(\tilde{\theta})\,d\tilde{\theta}} $$
+          </div>
+          <p class="text-[11px] text-slate-400">
+            <strong class="text-slate-200">Sequential Coherence:</strong> Because $p(\theta \mid D_1, D_2) \propto P(D_2 \mid \theta)\,p(\theta \mid D_1)$, yesterday's posterior seamlessly becomes today's prior as new evidence arrives.
+          </p>
+        </div>
+
+        <!-- 3 Fundamental Components Cards (7 cols) -->
+        <div class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2 flex flex-col justify-between">
+            <div class="space-y-2">
+              <div class="text-[10px] font-mono uppercase tracking-wider text-amber-400 font-bold">Component 1</div>
+              <h4 class="font-bold text-white text-sm">Prior Probability $p(\theta)$</h4>
+              <p class="text-[11px] text-slate-300">
+                Quantifies uncertainty and domain beliefs about parameter $\theta$ <em>before</em> observing current data $D$ (e.g., historical vulnerability base rates or physical constraints).
+              </p>
+            </div>
+            <div class="p-2 bg-slate-900 rounded font-mono text-[10px] text-amber-300">
+              Acts as natural regularization; prevents extreme overfitting on small samples.
+            </div>
+          </div>
+
+          <div class="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2 flex flex-col justify-between">
+            <div class="space-y-2">
+              <div class="text-[10px] font-mono uppercase tracking-wider text-sky-400 font-bold">Component 2</div>
+              <h4 class="font-bold text-white text-sm">Likelihood $\mathcal{L}(\theta; D) = P(D \mid \theta)$</h4>
+              <p class="text-[11px] text-slate-300">
+                Evaluates how probable the observed data $D$ are under each candidate value of $\theta$. Viewed as a function of $\theta$, it is <em>not</em> a density ($\int \mathcal{L}(\theta; D)\,d\theta \ne 1$).
+              </p>
+            </div>
+            <div class="p-2 bg-slate-900 rounded font-mono text-[10px] text-sky-300">
+              Carries all empirical information from the data into the update.
+            </div>
+          </div>
+
+          <div class="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2 flex flex-col justify-between">
+            <div class="space-y-2">
+              <div class="text-[10px] font-mono uppercase tracking-wider text-emerald-400 font-bold">Component 3</div>
+              <h4 class="font-bold text-white text-sm">Posterior $p(\theta \mid D)$</h4>
+              <p class="text-[11px] text-slate-300">
+                The renormalized product $\propto P(D \mid \theta)p(\theta)$ divided by marginal evidence $P(D)$. Represents updated post-data uncertainty over $\theta$.
+              </p>
+            </div>
+            <div class="p-2 bg-slate-900 rounded font-mono text-[10px] text-emerald-300">
+              Yields direct probability statements $P(a &lt; \theta &lt; b \mid D)$ and predictive distributions.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Interactive Beta-Binomial Bayesian Updating Simulator -->
+      <div class="bg-slate-950 p-5 rounded-xl border border-slate-800 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+          <div>
+            <h3 class="text-sm font-bold text-white">Interactive Beta–Binomial Bayesian Updating Simulator</h3>
+            <p class="text-[11px] text-slate-400">Prior $\theta \sim \text{Beta}(\alpha_0, \beta_0)$ + Binomial Likelihood $k \mid \theta \sim \text{Bin}(n, \theta) \implies$ Posterior $\theta \mid k \sim \text{Beta}(\alpha_0 + k, \beta_0 + n - k)$.</p>
+          </div>
+          <div class="flex flex-wrap gap-1.5 text-[11px] font-mono">
+            <button onclick="setBetaPrior(1, 1)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition">Uniform Beta(1,1)</button>
+            <button onclick="setBetaPrior(2, 18)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-300 transition">Low-Rate Beta(2,18)</button>
+            <button onclick="setBetaPrior(15, 15)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-purple-300 transition">Strong Beta(15,15)</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+          <!-- Sliders (4 cols) -->
+          <div class="lg:col-span-4 space-y-3 text-xs">
+            <div>
+              <div class="flex justify-between mb-1">
+                <span class="text-slate-400 font-semibold">Prior $\alpha_0$ (pseudo-successes)</span>
+                <span id="alpha0Disp" class="font-mono text-amber-400 font-bold">2</span>
+              </div>
+              <input type="range" id="alpha0Slider" min="0.5" max="30" step="0.5" value="2" oninput="updateBayesLab()" class="w-full h-2 bg-slate-800 rounded appearance-none cursor-pointer accent-amber-500">
+            </div>
+
+            <div>
+              <div class="flex justify-between mb-1">
+                <span class="text-slate-400 font-semibold">Prior $\beta_0$ (pseudo-failures)</span>
+                <span id="beta0Disp" class="font-mono text-amber-400 font-bold">8</span>
+              </div>
+              <input type="range" id="beta0Slider" min="0.5" max="30" step="0.5" value="8" oninput="updateBayesLab()" class="w-full h-2 bg-slate-800 rounded appearance-none cursor-pointer accent-amber-500">
+            </div>
+
+            <div>
+              <div class="flex justify-between mb-1">
+                <span class="text-slate-400 font-semibold">Observed Trials ($n$)</span>
+                <span id="bayesNDisp" class="font-mono text-sky-400 font-bold">20</span>
+              </div>
+              <input type="range" id="bayesNSlider" min="1" max="200" step="1" value="20" oninput="updateBayesLab()" class="w-full h-2 bg-slate-800 rounded appearance-none cursor-pointer accent-sky-500">
+            </div>
+
+            <div>
+              <div class="flex justify-between mb-1">
+                <span class="text-slate-400 font-semibold">Observed Successes ($k$)</span>
+                <span id="bayesKDisp" class="font-mono text-sky-400 font-bold">12</span>
+              </div>
+              <input type="range" id="bayesKSlider" min="0" max="20" step="1" value="12" oninput="updateBayesLab()" class="w-full h-2 bg-slate-800 rounded appearance-none cursor-pointer accent-sky-500">
+            </div>
+
+            <!-- Precision-Weighted Shrinkage Readout -->
+            <div class="p-3 bg-slate-900 rounded-lg border border-slate-800 font-mono text-[11px] space-y-1">
+              <div class="flex justify-between">
+                <span class="text-amber-400">Prior Mean $\frac{\alpha_0}{\alpha_0+\beta_0}$:</span>
+                <span id="priorMeanVal" class="font-bold text-amber-300">0.200</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-sky-400">Data MLE $\hat{\theta} = k/n$:</span>
+                <span id="mleMeanVal" class="font-bold text-sky-300">0.600</span>
+              </div>
+              <div class="flex justify-between border-t border-slate-800 pt-1">
+                <span class="text-emerald-400">Posterior Mean:</span>
+                <span id="postMeanVal" class="font-bold text-emerald-300">0.467</span>
+              </div>
+              <div id="postParamsVal" class="text-[10px] text-slate-400 pt-0.5">
+                Posterior: Beta(14.0, 16.0) · Prior Weight = 33.3%
+              </div>
+            </div>
+          </div>
+
+          <!-- Prior / Likelihood / Posterior Chart (8 cols) -->
+          <div class="lg:col-span-8">
+            <div class="relative h-64 w-full">
+              <canvas id="bayesUpdateChart"></canvas>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-2">
+              Notice how the Posterior Mean $\mathbb{E}[\theta \mid k] = w\,\mathbb{E}[\theta] + (1-w)\,\hat{\theta}_{\text{MLE}}$ with $w = \frac{\alpha_0+\beta_0}{\alpha_0+\beta_0+n}$ smoothly compromises between the Prior and the Likelihood, converging to $\hat{\theta}_{\text{MLE}}$ as $n \to \infty$.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         SECTION 4: WORKED EXAMPLES, APPLICATIONS, ADVANTAGES & LIMITATIONS
+         ===================================================================== -->
+    <section id="bayes-examples" class="scroll-mt-20 bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-6">
+      <div class="border-b border-slate-800 pb-4">
+        <div class="text-[11px] font-mono uppercase tracking-wider text-amber-400 font-semibold">Part 4 · Applied Bayesian Examples &amp; Critical Evaluation</div>
+        <h2 class="text-xl font-bold text-white">Worked Examples, Applications, Advantages &amp; Limitations</h2>
+        <p class="text-xs text-slate-400 mt-0.5">Illustrating how priors and likelihoods shape statistical conclusions in discrete classification and continuous estimation.</p>
+      </div>
+
+      <!-- Two Worked Examples Side-by-Side -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 text-xs text-slate-300 leading-relaxed">
+        <!-- Example 1: Discrete IDS Base-Rate Calculator -->
+        <div class="p-5 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+            <h3 class="font-bold text-emerald-400 text-sm">Example 1: Intrusion Detection Alert (Base-Rate Effect)</h3>
+            <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">Discrete Bayes</span>
+          </div>
+          <p>
+            An Intrusion Detection System (IDS) triggers an alert ($D = +$) on network flows. Even with high detector accuracy, a low prior attack prevalence $P(H_1)$ drastically shifts the posterior $P(H_1 \mid +)$:
+          </p>
+          <div class="p-2.5 bg-slate-900 rounded font-mono text-[11px] text-emerald-300 text-center overflow-x-auto">
+            $$ P(H_1 \mid +) = \frac{P(+ \mid H_1)\,P(H_1)}{P(+ \mid H_1)\,P(H_1) + P(+ \mid H_0)\,[1 - P(H_1)]} $$
+          </div>
+
+          <!-- Interactive Base-Rate Mini Controls -->
+          <div class="grid grid-cols-3 gap-2 bg-slate-900 p-3 rounded-lg border border-slate-800 font-mono text-[11px]">
+            <div>
+              <label class="text-slate-400 block text-[10px]">Prior $P(H_1)$ (%)</label>
+              <input type="number" id="idsPriorInput" value="0.5" min="0.01" max="50" step="0.1" oninput="updateIdsExample()" class="w-full mt-1 bg-slate-950 border border-slate-700 rounded px-2 py-1 text-amber-300">
+            </div>
+            <div>
+              <label class="text-slate-400 block text-[10px]">Sensitivity $P(+|H_1)$</label>
+              <input type="number" id="idsSensInput" value="0.99" min="0.50" max="0.999" step="0.01" oninput="updateIdsExample()" class="w-full mt-1 bg-slate-950 border border-slate-700 rounded px-2 py-1 text-sky-300">
+            </div>
+            <div>
+              <label class="text-slate-400 block text-[10px]">False Pos. $P(+|H_0)$</label>
+              <input type="number" id="idsFprInput" value="0.02" min="0.001" max="0.50" step="0.005" oninput="updateIdsExample()" class="w-full mt-1 bg-slate-950 border border-slate-700 rounded px-2 py-1 text-rose-300">
+            </div>
+          </div>
+
+          <div id="idsResultBox" class="p-3 rounded-lg bg-slate-900/90 border border-slate-800 text-[11px] space-y-1">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+
+        <!-- Example 2: Continuous Gaussian/Beta Prior Sensitivity & Influence on Conclusions -->
+        <div class="p-5 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+            <h3 class="font-bold text-eth-blue text-sm">Example 2: Prior Influence in Small vs. Large Samples</h3>
+            <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-eth-blue/10 text-eth-blue border border-eth-blue/30">Conjugate Normal</span>
+          </div>
+          <p>
+            Suppose we estimate unknown server latency $\mu$ from $n$ i.i.d. measurements $\bar{x}_n \sim \mathcal{N}(\mu, \sigma^2/n)$ using a Normal prior $\mu \sim \mathcal{N}(\mu_0, \tau_0^2)$. The exact posterior is $\mu \mid \bar{x}_n \sim \mathcal{N}(\mu_n, \tau_n^2)$ where:
+          </p>
+          <div class="p-2.5 bg-slate-900 rounded font-mono text-[11px] text-sky-300 text-center overflow-x-auto">
+            $$ \mu_n = \frac{\tau_0^{-2}\mu_0 + (n/\sigma^2)\bar{x}_n}{\tau_0^{-2} + n/\sigma^2}, \qquad \tau_n^2 = \left(\frac{1}{\tau_0^2} + \frac{n}{\sigma^2}\right)^{-1} $$
+          </div>
+          <ul class="list-disc list-inside space-y-1 text-slate-400">
+            <li><strong class="text-slate-200">Small Sample ($n$ small):</strong> Prior precision $\tau_0^{-2}$ strongly pulls $\mu_n$ toward $\mu_0$ (shrinkage), reducing variance when data are noisy or scarce, though a misspecified prior can bias conclusions.</li>
+            <li><strong class="text-slate-200">Large Sample ($n \to \infty$):</strong> Data precision $n/\sigma^2 \gg \tau_0^{-2}$ overwhelms the prior: $\mu_n \to \bar{x}_n$ and $\tau_n^2 \approx \sigma^2/n$ (Bernstein–von Mises theorem), reconciling Bayesian and frequentist estimates.</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Summary Table: Applications, Advantages & Limitations -->
+      <div class="overflow-x-auto custom-scroll">
+        <table class="w-full text-left text-xs border border-slate-800 rounded-xl overflow-hidden">
+          <thead class="bg-slate-950 text-slate-300 font-semibold border-b border-slate-800">
+            <tr>
+              <th class="py-3 px-4 text-eth-blue w-1/4">Dimension</th>
+              <th class="py-3 px-4">Key Points &amp; Impact on Statistical Conclusions</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-800/80 bg-slate-950/60 text-slate-300">
+            <tr class="hover:bg-slate-900/50 transition">
+              <td class="py-3 px-4 font-bold text-white">Key Applications</td>
+              <td class="py-3 px-4">
+                Cybersecurity anomaly &amp; spam filtering (Naive Bayes / Bayesian networks), adaptive A/B testing, clinical trials with historical controls, rare-event risk modeling, and hierarchical/multilevel regression where groups share statistical strength.
+              </td>
+            </tr>
+            <tr class="hover:bg-slate-900/50 transition">
+              <td class="py-3 px-4 font-bold text-emerald-400">Advantages</td>
+              <td class="py-3 px-4">
+                <strong class="text-white">(1) Intuitive Uncertainty:</strong> Credible intervals directly express $P(\theta \in C \mid D) = 0.95$.
+                <strong class="text-white">(2) Sequential Updating:</strong> Real-time streaming updates without re-processing historical raw data.
+                <strong class="text-white">(3) Regularization:</strong> Informative or weakly informative priors stabilize inference under small $n$ or separation.
+              </td>
+            </tr>
+            <tr class="hover:bg-slate-900/50 transition">
+              <td class="py-3 px-4 font-bold text-rose-400">Limitations &amp; Caveats</td>
+              <td class="py-3 px-4">
+                <strong class="text-white">(1) Prior Sensitivity:</strong> In small samples, subjective or poorly calibrated priors can heavily skew posterior conclusions (requiring prior sensitivity checks).
+                <strong class="text-white">(2) Cromwell's Rule:</strong> Assigning $p(\theta) = 0$ makes it mathematically impossible for any data likelihood to yield $p(\theta \mid D) &gt; 0$.
+                <strong class="text-white">(3) Computational Cost:</strong> Non-conjugate high-dimensional integrals $P(D) = \int P(D\mid\theta)p(\theta)\,d\theta$ require MCMC or variational approximations.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    /* ==========================================================================
+       1. KATEX RENDER HELPER
+       ========================================================================== */
+    function renderAllMath() {
+      if (window.renderMathInElement) {
+        renderMathInElement(document.body, {
+          delimiters: [
+            { left: '$$', right: '$$', display: true },
+            { left: '$', right: '$', display: false }
+          ]
+        });
+      }
+    }
+
+    /* ==========================================================================
+       2. CHART.JS INSTANCE REGISTRY
+       ========================================================================== */
+    Chart.defaults.color = '#94a3b8';
+    Chart.defaults.font.family = 'Inter';
+
+    let charts = {
+      convPaths: null,
+      convDist: null,
+      sqrtN: null,
+      bayes: null
+    };
+
+    function destroyChart(key) {
+      if (charts[key]) {
+        charts[key].destroy();
+        charts[key] = null;
+      }
+    }
+
+    /* ==========================================================================
+       3. PART 1: MODES OF CONVERGENCE SIMULATOR
+       ========================================================================== */
+    function sampleOne(proc) {
+      if (proc === 'bernoulliMean') return Math.random() < 0.3 ? 1 : 0;
+      if (proc === 'expMean') return -Math.log(1 - Math.random());
+      if (proc === 'uniformMean') return Math.random() * 10;
+      return 0;
+    }
+
+    function runConvergenceSim() {
+      const proc = document.getElementById('convProcessSelect').value;
+      const maxN = parseInt(document.getElementById('convN').value);
+      const eps = parseFloat(document.getElementById('convEps').value);
+      const M = 400; // Monte Carlo paths
+
+      document.getElementById('convNDisp').textContent = maxN;
+      document.getElementById('convEpsDisp').textContent = eps.toFixed(2);
+
+      const isSpike = (proc === 'spikeCounterexample');
+      let target = 0;
+      let sigma = 1;
+      if (proc === 'bernoulliMean') {
+        target = 0.3;
+        sigma = Math.sqrt(0.3 * 0.7);
+      } else if (proc === 'expMean') {
+        target = 1.0;
+        sigma = 1.0;
+      } else if (proc === 'uniformMean') {
+        target = 5.0;
+        sigma = Math.sqrt(100 / 12);
+      }
+
+      document.getElementById('convTargetDisp').textContent = target.toFixed(4);
+
+      const paths = [];
+      const terminalVals = [];
+      const zScores = [];
+      let exceedCount = 0;
+      let sqErrSum = 0;
+
+      for (let m = 0; m < M; m++) {
+        const traj = [];
+        let runSum = 0;
+        let lastVal = 0;
+        for (let step = 1; step <= maxN; step++) {
+          if (isSpike) {
+            lastVal = Math.random() < (1 / step) ? 1 : 0;
+          } else {
+            runSum += sampleOne(proc);
+            lastVal = runSum / step;
+          }
+          if (m < 25) traj.push(lastVal);
+        }
+        if (m < 25) paths.push(traj);
+        terminalVals.push(lastVal);
+        if (Math.abs(lastVal - target) > eps) exceedCount++;
+        sqErrSum += Math.pow(lastVal - target, 2);
+        if (!isSpike) {
+          zScores.push((Math.sqrt(maxN) * (lastVal - target)) / sigma);
+        }
+      }
+
+      const empProbExceed = exceedCount / M;
+      const empL2 = sqErrSum / M;
+
+      document.getElementById('convProbDisp').textContent = empProbExceed.toFixed(4);
+      document.getElementById('convL2Disp').textContent = isSpike
+        ? `${empL2.toFixed(5)} (Theo: ${(1 / maxN).toFixed(5)})`
+        : `${empL2.toFixed(5)} (Theo: ${(sigma * sigma / maxN).toFixed(5)})`;
+
+      const modeNoteEl = document.getElementById('convModeNote');
+      if (isSpike) {
+        modeNoteEl.innerHTML = '<strong>Counterexample:</strong> $P(X_n=1)=1/n \\to 0$ ($L^2$ &amp; $p$ hold), yet $\\sum 1/n = \\infty \\implies$ spikes recur infinitely often (fails a.s. convergence!).';
+      } else {
+        modeNoteEl.innerHTML = 'All 4 modes hold: $\\bar{X}_n \\xrightarrow{\\text{a.s.}, L^2, p} \\mu$ and $\\sqrt{n}(\\bar{X}_n - \\mu)/\\sigma \\xrightarrow{d} \\mathcal{N}(0,1)$.';
+      }
+
+      // Left Chart: Trajectories + Target + +/- eps band
+      destroyChart('convPaths');
+      const ctxPaths = document.getElementById('convPathsChart').getContext('2d');
+      const stepLabels = Array.from({ length: maxN }, (_, i) => i + 1);
+      const datasets = paths.map((tr, idx) => ({
+        label: `Path ${idx + 1}`,
+        data: tr,
+        borderColor: isSpike ? 'rgba(244, 63, 94, 0.35)' : 'rgba(98, 126, 234, 0.35)',
+        borderWidth: 1.2,
+        pointRadius: 0,
+        fill: false,
+        tension: 0
+      }));
+      datasets.push(
+        {
+          label: 'Limit X',
+          data: new Array(maxN).fill(target),
+          borderColor: '#22c55e',
+          borderWidth: 2,
+          pointRadius: 0,
+          fill: false
+        },
+        {
+          label: 'X + ε',
+          data: new Array(maxN).fill(target + eps),
+          borderColor: '#f59e0b',
+          borderWidth: 1.5,
+          borderDash: [5, 5],
+          pointRadius: 0,
+          fill: false
+        },
+        {
+          label: 'X - ε',
+          data: new Array(maxN).fill(target - eps),
+          borderColor: '#f59e0b',
+          borderWidth: 1.5,
+          borderDash: [5, 5],
+          pointRadius: 0,
+          fill: false
+        }
+      );
+
+      charts.convPaths = new Chart(ctxPaths, {
+        type: 'line',
+        data: { labels: stepLabels, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          plugins: { legend: { display: false }, tooltip: { enabled: false } },
+          scales: {
+            x: { title: { display: true, text: 'Sample Size / Step (n)' }, grid: { color: '#1e293b' }, ticks: { maxTicksLimit: 8 } },
+            y: {
+              title: { display: true, text: isSpike ? 'Xₙ Value (0 or 1)' : 'Sample Mean X̄ₙ' },
+              min: isSpike ? -0.1 : Math.max(0, target - 3 * sigma / Math.sqrt(10)),
+              max: isSpike ? 1.15 : target + 3 * sigma / Math.sqrt(10),
+              grid: { color: '#1e293b' }
+            }
+          }
+        }
+      });
+
+      // Right Chart: CLT Histogram vs N(0,1) OR Spike Prob Decay P(|X_n| > eps) = 1/n
+      destroyChart('convDist');
+      const ctxDist = document.getElementById('convDistChart').getContext('2d');
+      const rightTitle = document.getElementById('convRightChartTitle');
+      const rightCaption = document.getElementById('convRightCaption');
+
+      if (isSpike) {
+        rightTitle.textContent = 'Decay of Tail Probability P(|Xₙ - 0| > ε) = 1/n';
+        rightCaption.textContent = 'P(|Xₙ| > ε) = 1/n → 0 (convergence in probability), even though individual paths keep hitting 1.';
+        const nGrid = Array.from({ length: 30 }, (_, i) => Math.max(2, Math.round(((i + 1) / 30) * maxN)));
+        charts.convDist = new Chart(ctxDist, {
+          type: 'line',
+          data: {
+            labels: nGrid,
+            datasets: [{
+              label: 'P(|Xₙ| > ε) = 1/n',
+              data: nGrid.map(nv => +(1 / nv).toFixed(4)),
+              borderColor: '#38bdf8',
+              backgroundColor: 'rgba(56, 189, 248, 0.2)',
+              fill: true,
+              tension: 0.25
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: false,
+            plugins: { legend: { labels: { color: '#cbd5e1', font: { size: 10 } } } },
+            scales: {
+              x: { title: { display: true, text: 'Step n' }, grid: { color: '#1e293b' } },
+              y: { beginAtZero: true, grid: { color: '#1e293b' }, title: { display: true, text: 'Probability' } }
+            }
+          }
+        });
+      } else {
+        rightTitle.textContent = 'CLT Distribution: √n(X̄ₙ - μ)/σ vs. N(0, 1)';
+        rightCaption.textContent = 'Histogram density of standardized sample means overlaid with the exact N(0,1) Gaussian PDF.';
+        const bins = 18;
+        const minZ = -3.6;
+        const maxZ = 3.6;
+        const width = (maxZ - minZ) / bins;
+        const counts = new Array(bins).fill(0);
+        zScores.forEach(z => {
+          const idx = Math.floor((z - minZ) / width);
+          if (idx >= 0 && idx < bins) counts[idx]++;
+        });
+        const densities = counts.map(c => +(c / (M * width)).toFixed(4));
+        const centers = Array.from({ length: bins }, (_, i) => +(minZ + (i + 0.5) * width).toFixed(2));
+        const normalPdf = centers.map(x => +((1 / Math.sqrt(2 * Math.PI)) * Math.exp(-0.5 * x * x)).toFixed(4));
+
+        charts.convDist = new Chart(ctxDist, {
+          data: {
+            labels: centers,
+            datasets: [
+              {
+                type: 'bar',
+                label: 'Empirical Density',
+                data: densities,
+                backgroundColor: 'rgba(98, 126, 234, 0.75)',
+                borderRadius: 3
+              },
+              {
+                type: 'line',
+                label: 'N(0, 1) Limit PDF',
+                data: normalPdf,
+                borderColor: '#f59e0b',
+                borderWidth: 2,
+                pointRadius: 0,
+                tension: 0.3
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: false,
+            plugins: { legend: { labels: { color: '#cbd5e1', font: { size: 10 } } } },
+            scales: {
+              x: { title: { display: true, text: 'Standardized Zₙ' }, grid: { display: false }, ticks: { maxTicksLimit: 9 } },
+              y: { beginAtZero: true, grid: { color: '#1e293b' }, title: { display: true, text: 'Density' } }
+            }
+          }
+        });
+      }
+
+      renderAllMath();
+    }
+
+    /* ==========================================================================
+       4. PART 2: √n SCALING & CORRELATION CHART
+       ========================================================================== */
+    function updateSqrtNChart() {
+      const alpha = parseFloat(document.getElementById('alphaExpSlider').value);
+      const rho = parseFloat(document.getElementById('rhoCorrSlider').value);
+
+      document.getElementById('alphaExpDisp').textContent = `${alpha.toFixed(2)}${Math.abs(alpha - 0.5) < 0.01 ? ' (√n)' : ''}`;
+      document.getElementById('rhoCorrDisp').textContent = `${rho.toFixed(2)}${rho === 0 ? ' (Indep.)' : ''}`;
+
+      const nGrid = [10, 25, 50, 100, 200, 350, 500];
+      // Var(n^alpha * (Xbar_n - mu)) = n^(2*alpha) * (sigma^2 / n) * [1 + (n - 1)*rho], with sigma^2 = 1
+      const scaledVar = nGrid.map(n => +(Math.pow(n, 2 * alpha - 1) * (1 + (n - 1) * rho)).toFixed(4));
+      const cltRef = nGrid.map(() => 1.0);
+
+      const diagEl = document.getElementById('sqrtNDiagnosis');
+      if (rho > 0) {
+        diagEl.textContent = `With ρ = ${rho.toFixed(2)} > 0, Var(X̄ₙ) → ρσ² = ${rho.toFixed(2)} > 0: √n scaling diverges because covariances add O(n²) terms!`;
+      } else if (Math.abs(alpha - 0.5) < 0.01) {
+        diagEl.textContent = 'At α = 0.50 (√n) and ρ = 0.00: Var(√n(X̄ₙ - μ)) = σ² = 1.000 (exact CLT variance stabilization).';
+      } else if (alpha < 0.5) {
+        diagEl.textContent = `At α = ${alpha.toFixed(2)} < 0.50: Var(n^α(X̄ₙ - μ)) = n^(${(2 * alpha - 1).toFixed(1)})σ² → 0 (collapses to degenerate point mass at 0).`;
+      } else {
+        diagEl.textContent = `At α = ${alpha.toFixed(2)} > 0.50: Var(n^α(X̄ₙ - μ)) = n^(${(2 * alpha - 1).toFixed(1)})σ² → ∞ (fluctuations explode).`;
+      }
+
+      destroyChart('sqrtN');
+      const ctx = document.getElementById('sqrtNScalingChart').getContext('2d');
+      charts.sqrtN = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: nGrid.map(n => `n=${n}`),
+          datasets: [
+            {
+              label: `Var(n^${alpha.toFixed(1)}(X̄ₙ - μ)) / σ²`,
+              data: scaledVar,
+              borderColor: '#22c55e',
+              backgroundColor: 'rgba(34, 197, 94, 0.18)',
+              fill: true,
+              tension: 0.25
+            },
+            {
+              label: 'Canonical √n Independent Target (1.0)',
+              data: cltRef,
+              borderColor: '#38bdf8',
+              borderDash: [5, 5],
+              pointRadius: 0,
+              fill: false
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          plugins: { legend: { labels: { color: '#cbd5e1', font: { size: 10 } } } },
+          scales: {
+            x: { grid: { color: '#1e293b' } },
+            y: { beginAtZero: true, grid: { color: '#1e293b' }, title: { display: true, text: 'Normalized Variance' } }
+          }
+        }
+      });
+    }
+
+    /* ==========================================================================
+       5. PART 3: BETA-BINOMIAL BAYESIAN UPDATING LAB
+       ========================================================================== */
+    function logGamma(z) {
+      const c = [
+        76.18009172947146, -86.50532032941677, 24.01409824083091,
+        -1.231739572450155, 0.001208650973866179, -0.000005395239384953
+      ];
+      let x = z;
+      let y = z;
+      let tmp = x + 5.5;
+      tmp -= (x + 0.5) * Math.log(tmp);
+      let ser = 1.000000000190015;
+      for (let j = 0; j < 6; j++) {
+        y += 1;
+        ser += c[j] / y;
+      }
+      return -tmp + Math.log(2.5066282746310005 * ser / x);
+    }
+
+    function betaPdf(x, a, b) {
+      if (x <= 0 || x >= 1) return 0;
+      const logB = logGamma(a) + logGamma(b) - logGamma(a + b);
+      return Math.exp((a - 1) * Math.log(x) + (b - 1) * Math.log(1 - x) - logB);
+    }
+
+    function setBetaPrior(a0, b0) {
+      document.getElementById('alpha0Slider').value = a0;
+      document.getElementById('beta0Slider').value = b0;
+      updateBayesLab();
+    }
+
+    function updateBayesLab() {
+      const a0 = parseFloat(document.getElementById('alpha0Slider').value);
+      const b0 = parseFloat(document.getElementById('beta0Slider').value);
+      const n = parseInt(document.getElementById('bayesNSlider').value);
+      const kSlider = document.getElementById('bayesKSlider');
+      kSlider.max = n;
+      if (parseInt(kSlider.value) > n) kSlider.value = n;
+      const k = parseInt(kSlider.value);
+
+      document.getElementById('alpha0Disp').textContent = a0.toFixed(1);
+      document.getElementById('beta0Disp').textContent = b0.toFixed(1);
+      document.getElementById('bayesNDisp').textContent = n;
+      document.getElementById('bayesKDisp').textContent = k;
+
+      const aPost = a0 + k;
+      const bPost = b0 + (n - k);
+
+      const priorMean = a0 / (a0 + b0);
+      const mleMean = k / n;
+      const postMean = aPost / (aPost + bPost);
+      const priorWeight = ((a0 + b0) / (a0 + b0 + n)) * 100;
+
+      document.getElementById('priorMeanVal').textContent = priorMean.toFixed(3);
+      document.getElementById('mleMeanVal').textContent = mleMean.toFixed(3);
+      document.getElementById('postMeanVal').textContent = postMean.toFixed(3);
+      document.getElementById('postParamsVal').textContent = `Posterior: Beta(${aPost.toFixed(1)}, ${bPost.toFixed(1)}) · Prior Weight = ${priorWeight.toFixed(1)}%`;
+
+      // Evaluate curves over theta in (0, 1)
+      const pts = 99;
+      const labels = [];
+      const priorCurve = [];
+      const postCurve = [];
+      const rawLike = [];
+
+      for (let i = 1; i <= pts; i++) {
+        const th = i / 100;
+        labels.push(th.toFixed(2));
+        priorCurve.push(betaPdf(th, a0, b0));
+        postCurve.push(betaPdf(th, aPost, bPost));
+        // Log-scaled likelihood to avoid underflow for large n
+        const logL = k * Math.log(th) + (n - k) * Math.log(1 - th);
+        rawLike.push(logL);
+      }
+
+      // Normalize likelihood peak to match posterior peak for visual comparison
+      const maxLogL = Math.max(...rawLike);
+      const maxPost = Math.max(...postCurve, 1);
+      const likCurve = rawLike.map(ll => +(Math.exp(ll - maxLogL) * maxPost * 0.85).toFixed(4));
+
+      destroyChart('bayes');
+      const ctx = document.getElementById('bayesUpdateChart').getContext('2d');
+      charts.bayes = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: `Prior Beta(${a0}, ${b0})`,
+              data: priorCurve.map(v => +v.toFixed(4)),
+              borderColor: '#f59e0b',
+              borderDash: [5, 4],
+              borderWidth: 2,
+              pointRadius: 0,
+              fill: false,
+              tension: 0.25
+            },
+            {
+              label: `Scaled Likelihood (k=${k}, n=${n})`,
+              data: likCurve,
+              borderColor: '#38bdf8',
+              borderWidth: 2,
+              pointRadius: 0,
+              fill: false,
+              tension: 0.25
+            },
+            {
+              label: `Posterior Beta(${aPost}, ${bPost})`,
+              data: postCurve.map(v => +v.toFixed(4)),
+              borderColor: '#22c55e',
+              backgroundColor: 'rgba(34, 197, 94, 0.22)',
+              borderWidth: 2.5,
+              pointRadius: 0,
+              fill: true,
+              tension: 0.25
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          plugins: { legend: { labels: { color: '#cbd5e1', font: { size: 10 } } } },
+          scales: {
+            x: { title: { display: true, text: 'Parameter θ ∈ [0, 1]' }, grid: { color: '#1e293b' }, ticks: { maxTicksLimit: 11 } },
+            y: { beginAtZero: true, grid: { color: '#1e293b' }, title: { display: true, text: 'Density / Scaled Likelihood' } }
+          }
+        }
+      });
+    }
+
+    /* ==========================================================================
+       6. PART 4: WORKED IDS DISCRETE BAYES EXAMPLE
+       ========================================================================== */
+    function updateIdsExample() {
+      const priorPct = Math.max(0.001, Math.min(99.9, parseFloat(document.getElementById('idsPriorInput').value) || 0.5));
+      const sens = Math.max(0.01, Math.min(0.9999, parseFloat(document.getElementById('idsSensInput').value) || 0.99));
+      const fpr = Math.max(0.0001, Math.min(0.99, parseFloat(document.getElementById('idsFprInput').value) || 0.02));
+
+      const pH1 = priorPct / 100;
+      const pH0 = 1 - pH1;
+      const pAlert = sens * pH1 + fpr * pH0;
+      const postH1 = (sens * pH1) / pAlert;
+
+      document.getElementById('idsResultBox').innerHTML = `
+        <div class="flex justify-between font-mono">
+          <span class="text-slate-400">Marginal Alert Rate $P(+)$:</span>
+          <span class="text-slate-200">${(pAlert * 100).toFixed(3)}%</span>
+        </div>
+        <div class="flex justify-between font-mono">
+          <span class="text-emerald-400 font-bold">Posterior $P(H_1 \\mid +)$:</span>
+          <span class="text-emerald-400 font-bold">${(postH1 * 100).toFixed(2)}%</span>
+        </div>
+        <p class="text-slate-400 pt-1">
+          Despite a ${(sens * 100).toFixed(1)}% detection sensitivity, a low baseline prior ($${priorPct.toFixed(2)}\\%$) means <strong>${((1 - postH1) * 100).toFixed(2)}%</strong> of triggered alerts are false positives—demonstrating why ignoring prior base rates leads to distorted operational conclusions.
+        </p>
+      `;
+      renderAllMath();
+    }
+
+    /* ==========================================================================
+       INITIALIZE ON LOAD
+       ========================================================================== */
+    window.addEventListener('DOMContentLoaded', () => {
+      runConvergenceSim();
+      updateSqrtNChart();
+      updateBayesLab();
+      updateIdsExample();
+      renderAllMath();
+    });
+  </script>
+</body>
+</html>
