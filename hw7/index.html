@@ -1,0 +1,1206 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Homework 5 — Statistical Independence & Chi-Square Test</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- KaTeX -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: { 50: '#f0fdf4', 500: '#22c55e', 600: '#16a34a' },
+            eth: { blue: '#627EEA', purple: '#8A5FFF', dark: '#0f172a' }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600&family=Inter:wght@300;400;500;600;700&display=swap');
+    body { font-family: 'Inter', sans-serif; }
+    code, pre, .font-mono { font-family: 'Fira Code', monospace; }
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #475569; border-radius: 4px; }
+    .custom-scroll::-webkit-scrollbar-track { background: #1e293b; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col antialiased">
+
+  <!-- Sticky Single-Page Header -->
+  <header class="border-b border-slate-800 bg-slate-900/85 backdrop-blur sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-4 py-3 sm:px-6 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-eth-blue to-purple-500 flex items-center justify-center shadow-lg shadow-eth-blue/20">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold tracking-tight text-white flex items-center gap-2">
+            Cybersecurity Stochastic Lab
+            <span class="text-xs px-2 py-0.5 rounded-full bg-eth-blue/20 text-eth-blue border border-eth-blue/30 font-medium">Homework 5</span>
+          </h1>
+          <p class="text-xs text-slate-400">Contingency Tables, Conditional & Marginal Frequencies, Chi-Square Independence Test & Causality</p>
+        </div>
+      </div>
+
+      <!-- Quick Section Jump Links -->
+      <nav class="flex flex-wrap gap-1 bg-slate-800/90 p-1 rounded-xl text-xs font-medium border border-slate-700/60">
+        <a href="#dataset" class="px-3 py-1.5 rounded-lg bg-eth-blue/20 text-eth-blue hover:bg-eth-blue hover:text-white transition">
+          1. Contingency Table
+        </a>
+        <a href="#frequencies" class="px-3 py-1.5 rounded-lg text-slate-300 hover:bg-slate-700 hover:text-white transition">
+          2. Marginal & Conditional
+        </a>
+        <a href="#chisquare" class="px-3 py-1.5 rounded-lg text-slate-300 hover:bg-slate-700 hover:text-white transition">
+          3. Expected & $\chi^2$ Test
+        </a>
+        <a href="#theory" class="px-3 py-1.5 rounded-lg text-slate-300 hover:bg-slate-700 hover:text-white transition">
+          4. Theory & Causality
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 space-y-8">
+
+    <!-- =====================================================================
+         SECTION 1: BIVARIATE DATASET (X, F) & CONTINGENCY TABLE CONSTRUCTION
+         ===================================================================== -->
+    <section id="dataset" class="scroll-mt-20 bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-4">
+        <div>
+          <div class="text-[11px] font-mono uppercase tracking-wider text-eth-blue font-semibold">Part 1 · Programmatic Aggregation</div>
+          <h2 class="text-xl font-bold text-white">Bivariate Dataset $(X, F)$ & Observed Contingency Table ($O_{ij}$)</h2>
+          <p class="text-xs text-slate-400 mt-0.5">Constructs the $r \times c$ contingency table directly from raw bivariate observations $\{(x_k, f_k)\}_{k=1}^N$.</p>
+        </div>
+        <button onclick="regeneratePresetData()" class="px-4 py-2 bg-eth-blue hover:bg-blue-600 text-white font-bold text-xs rounded-xl transition shadow">
+          ↻ Resample Dataset $(X, F)$
+        </button>
+      </div>
+
+      <!-- Degenerate Table Alert Banner (< 2 categories) -->
+      <div id="degenerateBanner" class="hidden p-4 rounded-xl bg-amber-500/10 border border-amber-500/40 text-xs text-amber-200 space-y-1">
+        <!-- Populated dynamically when r < 2 or c < 2 -->
+      </div>
+
+      <!-- Dataset Controls & Raw Bivariate Inspector -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <!-- Left Controls -->
+        <div class="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-4">
+          <div>
+            <label class="text-xs uppercase tracking-wider text-slate-400 font-semibold mb-1.5 block">Select Bivariate Scenario $(X, F)$</label>
+            <select id="scenarioSelect" onchange="handleScenarioChange()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs font-mono text-slate-200 focus:outline-none focus:border-eth-blue">
+              <option value="dependentAttack">1. Attack Vector (X) vs. Breach Impact (F) [Dependent]</option>
+              <option value="independentTraffic">2. Server Region (X) vs. Protocol Type (F) [Independent]</option>
+              <option value="syntheticCoupled">3. Synthetic Simulator (Adjustable Dependence α)</option>
+              <option value="customInput">4. Custom Bivariate Pairs (X, F) Input</option>
+            </select>
+          </div>
+
+          <!-- Sample Size Slider (for simulated presets) -->
+          <div id="simControlsBox" class="space-y-3">
+            <div>
+              <div class="flex justify-between items-center mb-1">
+                <label class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Sample Size ($N$)</label>
+                <span id="sampleNDisp" class="text-xs font-mono text-emerald-400 font-bold">400</span>
+              </div>
+              <input type="range" id="sampleN" min="20" max="2000" step="10" value="400" oninput="regeneratePresetData()" class="w-full h-2 bg-slate-800 rounded appearance-none cursor-pointer accent-emerald-500">
+            </div>
+
+            <div id="couplingSliderBox" class="hidden">
+              <div class="flex justify-between items-center mb-1">
+                <label class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Dependence Strength ($\alpha$)</label>
+                <span id="couplingDisp" class="text-xs font-mono text-purple-400 font-bold">0.35</span>
+              </div>
+              <input type="range" id="couplingAlpha" min="0" max="1" step="0.05" value="0.35" oninput="regeneratePresetData()" class="w-full h-2 bg-slate-800 rounded appearance-none cursor-pointer accent-purple-500">
+              <p class="text-[10px] text-slate-500 mt-1">$\alpha = 0$: true independence $P(X,F)=P(X)P(F)$. $\alpha > 0$: structural association.</p>
+            </div>
+          </div>
+
+          <!-- Custom CSV Input Box -->
+          <div id="customInputBox" class="hidden space-y-2.5">
+            <label class="text-[11px] uppercase tracking-wider text-amber-400 font-semibold block">Raw Bivariate Pairs `X, F` (one per line)</label>
+            <textarea id="customPairsText" rows="5" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-[11px] font-mono text-slate-200 focus:outline-none focus:border-eth-blue" placeholder="Phishing, Blocked&#10;ZeroDay, Exfiltrated">Phishing, Blocked
+Phishing, Blocked
+Phishing, Ransomware
+ZeroDay, Exfiltrated
+ZeroDay, Exfiltrated
+ZeroDay, Ransomware
+BruteForce, Blocked
+BruteForce, Blocked
+BruteForce, Blocked
+Insider, Exfiltrated
+Insider, Ransomware
+Insider, Blocked</textarea>
+            <div id="customParseError" class="hidden text-[11px] text-rose-400 font-mono"></div>
+            <button onclick="parseCustomDataset()" class="w-full py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-lg transition">
+              Apply Custom Dataset
+            </button>
+            <div class="grid grid-cols-2 gap-1.5 pt-1">
+              <button onclick="loadEdgePreset('degenerate')" class="py-1 px-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-mono text-amber-300 rounded-lg transition">
+                Test &lt;2 Categories
+              </button>
+              <button onclick="loadEdgePreset('sparse')" class="py-1 px-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-mono text-sky-300 rounded-lg transition">
+                Test Low Eᵢⱼ (&lt;5)
+              </button>
+            </div>
+          </div>
+
+          <div class="p-3 bg-slate-900 rounded-lg border border-slate-800 text-[11px] space-y-1 font-mono text-slate-300">
+            <div class="text-slate-400 uppercase font-sans text-[10px] font-bold">Dataset Dimensions</div>
+            <div>Variable $X$ Levels ($r$): <span id="dimRDisp" class="text-eth-blue font-bold">—</span></div>
+            <div>Variable $F$ Levels ($c$): <span id="dimCDisp" class="text-purple-400 font-bold">—</span></div>
+            <div>Total Observations ($N$): <span id="dimNDisp" class="text-emerald-400 font-bold">—</span></div>
+          </div>
+        </div>
+
+        <!-- Middle & Right: Programmatic Algorithm + Observed Contingency Table -->
+        <div class="lg:col-span-2 bg-slate-950 p-4 rounded-xl border border-slate-800 flex flex-col justify-between space-y-4">
+          <div>
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <h3 class="text-xs uppercase tracking-wider text-emerald-400 font-semibold">Observed Contingency Table ($O_{ij}$) with Marginals ($n_{i\bullet}, n_{\bullet j}$)</h3>
+              <span id="rawSamplePreview" class="text-[11px] font-mono text-slate-400">Sample: [(x₁, f₁), ...]</span>
+            </div>
+            <div class="overflow-x-auto custom-scroll">
+              <table id="observedTable" class="w-full text-left text-xs border border-slate-800 rounded-xl overflow-hidden font-mono">
+                <!-- Populated dynamically -->
+              </table>
+            </div>
+          </div>
+
+          <!-- Core Programmatic Construction Code Snippet -->
+          <div class="bg-slate-900 p-3.5 rounded-xl border border-slate-800 font-mono text-[11px] text-slate-300 space-y-1 overflow-x-auto">
+            <div class="text-slate-500">// Programmatic construction of Contingency Table, Expected Counts &amp; Chi-Square from pairs (x, f)</div>
+            <div><span class="text-eth-blue">if</span> (r &lt; 2 || c &lt; 2) <span class="text-purple-400">return</span> { valid: <span class="text-amber-400">false</span>, reason: <span class="text-emerald-400">'Requires at least 2 categories per variable'</span> };</div>
+            <div><span class="text-eth-blue">const</span> expected_ij = (rowMarginals[i] * colMarginals[j]) / N; <span class="text-slate-500">// Cochran check: ≥80% cells ≥ 5, all ≥ 1</span></div>
+            <div><span class="text-eth-blue">const</span> chiSquare = sumOverCells((O_ij - expected_ij) ** 2 / expected_ij);</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         SECTION 2: MARGINAL & CONDITIONAL FREQUENCIES
+         ===================================================================== -->
+    <section id="frequencies" class="scroll-mt-20 bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
+        <div>
+          <div class="text-[11px] font-mono uppercase tracking-wider text-emerald-400 font-semibold">Part 2 · Relative Frequency Distributions</div>
+          <h2 class="text-xl font-bold text-white">Joint, Marginal, and Conditional Frequencies</h2>
+          <p class="text-xs text-slate-400 mt-0.5">Comparing conditional distributions $f(F \mid X = x_i)$ and $f(X \mid F = y_j)$ against marginal distributions $f_{\bullet j}$ and $f_{i\bullet}$.</p>
+        </div>
+
+        <!-- Mode Selector -->
+        <div class="flex flex-wrap gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs font-medium">
+          <button id="freqBtn-rowCond" onclick="setFreqMode('rowCond')" class="px-3 py-1.5 rounded-lg bg-eth-blue text-white transition">
+            Row Conditional $f(F \mid X)$
+          </button>
+          <button id="freqBtn-colCond" onclick="setFreqMode('colCond')" class="px-3 py-1.5 rounded-lg text-slate-300 hover:text-white transition">
+            Col Conditional $f(X \mid F)$
+          </button>
+          <button id="freqBtn-joint" onclick="setFreqMode('joint')" class="px-3 py-1.5 rounded-lg text-slate-300 hover:text-white transition">
+            Joint & Marginal $f_{ij}$
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Frequency Table (7 cols) -->
+        <div class="lg:col-span-7 bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 id="freqTableTitle" class="text-xs uppercase tracking-wider text-eth-blue font-semibold">Row Conditional Frequencies $f(F = y_j \mid X = x_i) = O_{ij} / n_{i\bullet}$</h3>
+            <span id="freqFormulaBadge" class="text-[11px] font-mono text-slate-400">Row sum = 1.000</span>
+          </div>
+          <div class="overflow-x-auto custom-scroll">
+            <table id="frequencyTable" class="w-full text-left text-xs border border-slate-800 rounded-xl overflow-hidden font-mono">
+              <!-- Populated dynamically -->
+            </table>
+          </div>
+          <p id="freqTableCaption" class="text-[11px] text-slate-400 leading-relaxed">
+            When variables are independent, every row's conditional profile $f(F \mid X = x_i)$ closely aligns with the bottom marginal row $f_{\bullet j} = n_{\bullet j} / N$.
+          </p>
+        </div>
+
+        <!-- Conditional Profile Comparison Chart (5 cols) -->
+        <div class="lg:col-span-5 bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-2">
+          <h3 class="text-xs uppercase tracking-wider text-purple-400 font-semibold">Conditional Profiles $f(F \mid X = x_i)$ vs. Marginal $f_{\bullet j}$</h3>
+          <div class="relative h-60 w-full">
+            <canvas id="conditionalChart"></canvas>
+          </div>
+          <p class="text-[11px] text-slate-400">
+            Divergent bar heights across $X$ categories signal statistical association; aligned bar profiles are consistent with independence.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         SECTION 3: EXPECTED FREQUENCIES UNDER INDEPENDENCE & CHI-SQUARE TEST
+         ===================================================================== -->
+    <section id="chisquare" class="scroll-mt-20 bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-6">
+      <div class="border-b border-slate-800 pb-4">
+        <div class="text-[11px] font-mono uppercase tracking-wider text-purple-400 font-semibold">Part 3 · Hypothesis Testing &amp; Adequacy Checks</div>
+        <h2 class="text-xl font-bold text-white">Expected Frequencies ($E_{ij}$), Cochran Check, $\chi^2$ Statistic, and $p$-Value</h2>
+        <p class="text-xs text-slate-400 mt-0.5">Testing $H_0: P(X=x_i, F=y_j) = P(X=x_i)P(F=y_j)$ via $E_{ij} = \frac{n_{i\bullet} \cdot n_{\bullet j}}{N}$ and $\chi^2 = \sum_{i,j} \frac{(O_{ij} - E_{ij})^2}{E_{ij}}$.</p>
+      </div>
+
+      <!-- KPI Metric Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-slate-950 p-4 rounded-xl border border-slate-800">
+          <div class="text-[11px] text-slate-400 uppercase font-semibold">Chi-Square Statistic ($\chi^2_{\text{obs}}$)</div>
+          <div id="kpiChiSq" class="text-2xl font-mono font-bold text-eth-blue mt-1">—</div>
+          <div id="kpiChiCrit" class="text-[11px] font-mono text-slate-400 mt-1">Critical $\chi^2_{0.95,\nu}$: —</div>
+        </div>
+
+        <div class="bg-slate-950 p-4 rounded-xl border border-slate-800">
+          <div class="text-[11px] text-slate-400 uppercase font-semibold">Degrees of Freedom ($\nu$)</div>
+          <div id="kpiDof" class="text-2xl font-mono font-bold text-purple-400 mt-1">—</div>
+          <div id="kpiDofFormula" class="text-[11px] font-mono text-slate-400 mt-1">$(r - 1)(c - 1)$</div>
+        </div>
+
+        <div class="bg-slate-950 p-4 rounded-xl border border-slate-800">
+          <div class="text-[11px] text-slate-400 uppercase font-semibold">Upper-Tail $p$-Value</div>
+          <div id="kpiPValue" class="text-2xl font-mono font-bold text-emerald-400 mt-1">—</div>
+          <div class="text-[11px] font-mono text-slate-400 mt-1">$P(\chi^2_\nu \ge \chi^2_{\text{obs}})$</div>
+        </div>
+
+        <div id="kpiDecisionCard" class="bg-slate-950 p-4 rounded-xl border border-slate-800">
+          <div class="text-[11px] text-slate-400 uppercase font-semibold">Statistical Decision ($\alpha = 0.05$)</div>
+          <div id="kpiDecision" class="text-base font-bold text-amber-400 mt-1">—</div>
+          <div id="kpiCramersV" class="text-[11px] font-mono text-slate-400 mt-1">Cramér's $V$: —</div>
+        </div>
+      </div>
+
+      <!-- Expected Frequencies Table + Cochran Adequacy Check -->
+      <div class="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-xs uppercase tracking-wider text-amber-400 font-semibold">Expected Counts $E_{ij} = \frac{n_{i\bullet} n_{\bullet j}}{N}$ &amp; Cell $\chi^2$ Contributions $\frac{(O_{ij}-E_{ij})^2}{E_{ij}}$</h3>
+          <span class="text-[11px] font-mono text-slate-400">Format: <span class="text-slate-200">E_ij</span> <span class="text-rose-400">(+Δχ²)</span></span>
+        </div>
+
+        <!-- Cochran's Expected Frequency Assumption Check Box -->
+        <div id="expectedCheckBanner" class="p-3 rounded-lg border text-xs leading-relaxed">
+          <!-- Populated dynamically -->
+        </div>
+
+        <div class="overflow-x-auto custom-scroll">
+          <table id="expectedTable" class="w-full text-left text-xs border border-slate-800 rounded-xl overflow-hidden font-mono">
+            <!-- Populated dynamically -->
+          </table>
+        </div>
+      </div>
+
+      <!-- Dual Charts: Observed vs Expected & Chi-Square PDF Tail -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="bg-slate-950 p-4 rounded-xl border border-slate-800">
+          <h3 class="text-xs uppercase tracking-wider text-eth-blue font-semibold mb-2">Cell-by-Cell Comparison: Observed ($O_{ij}$) vs. Expected ($E_{ij}$)</h3>
+          <div class="relative h-56 w-full"><canvas id="obsVsExpChart"></canvas></div>
+          <p class="text-[11px] text-slate-400 mt-2">Large gaps between $O_{ij}$ and $E_{ij}$ inflate $\chi^2$ and provide evidence against independence.</p>
+        </div>
+
+        <div class="bg-slate-950 p-4 rounded-xl border border-slate-800">
+          <h3 class="text-xs uppercase tracking-wider text-rose-400 font-semibold mb-2">Chi-Square Sampling Distribution ($\chi^2_\nu$) &amp; Observed Test Statistic</h3>
+          <div class="relative h-56 w-full">
+            <canvas id="chiSqPdfChart"></canvas>
+            <div id="chiSqPdfPlaceholder" class="hidden absolute inset-0 flex items-center justify-center text-center p-4 text-xs text-amber-300 bg-slate-900/80 rounded-lg border border-amber-500/30">
+              $\chi^2_\nu$ sampling distribution is undefined for $\nu = 0$ (requires $r \ge 2$ and $c \ge 2$ categories).
+            </div>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-2">Shaded red region marks the $\alpha = 0.05$ rejection tail ($\chi^2 \ge \chi^2_{0.95,\nu}$).</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         SECTION 4: THEORETICAL CONCEPTS, INTERPRETATION & CAUSALITY
+         ===================================================================== -->
+    <section id="theory" class="scroll-mt-20 bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-6">
+      <div class="border-b border-slate-800 pb-4">
+        <div class="text-[11px] font-mono uppercase tracking-wider text-amber-400 font-semibold">Part 4 · Theoretical Analysis &amp; Conclusions</div>
+        <h2 class="text-xl font-bold text-white">Independence in Probability vs. Statistics, Interpretation &amp; Causality</h2>
+        <p class="text-xs text-slate-400 mt-0.5">Formal theoretical foundations and dynamic diagnostic synthesis of the current bivariate dataset.</p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 text-xs text-slate-300 leading-relaxed">
+        <!-- Column 1: Probability vs Statistics -->
+        <div class="p-5 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
+          <h3 class="font-bold text-eth-blue text-sm border-b border-slate-800 pb-2">1. Independence: Probability vs. Statistics</h3>
+          <p>
+            <strong class="text-white">In Probability Theory (Theoretical / Population):</strong> Two random variables $X$ and $F$ are stochastically independent ($X \perp\!\!\!\perp F$) if and only if their joint distribution factorizes into the product of their marginals:
+          </p>
+          <div class="p-2.5 bg-slate-900 rounded font-mono text-center text-emerald-400 overflow-x-auto">
+            $$ P(X = x_i, F = y_j) = P(X = x_i)\,P(F = y_j) \quad \forall i, j $$
+          </div>
+          <p>
+            Equivalently, conditioning on $X$ leaves the distribution of $F$ unchanged: $P(F = y_j \mid X = x_i) = P(F = y_j)$.
+          </p>
+          <p>
+            <strong class="text-white">In Statistics (Empirical / Finite Sample):</strong> Because finite samples of size $N$ exhibit random sampling fluctuations, $f_{ij} = f_{i\bullet}f_{\bullet j}$ rarely holds with zero error. We test $H_0: p_{ij} = p_{i\bullet}p_{\bullet j}$ via Pearson's $\chi^2$. Failing to reject $H_0$ indicates the data are <em>consistent with independence</em>, not a proof that exact independence holds in the population.
+          </p>
+        </div>
+
+        <!-- Column 2: Dynamic Result Interpretation -->
+        <div class="p-5 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
+          <h3 class="font-bold text-emerald-400 text-sm border-b border-slate-800 pb-2">2. Interpretation of Current Dataset Results</h3>
+          <div id="dynamicInterpretation" class="space-y-2.5 text-slate-300">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+
+        <!-- Column 3: Statistical Association vs Causality -->
+        <div class="p-5 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
+          <h3 class="font-bold text-purple-400 text-sm border-b border-slate-800 pb-2">3. Statistical Association vs. Causality</h3>
+          <p>
+            Rejecting $H_0$ establishes <strong>statistical dependence (association)</strong>, which is strictly distinct from <strong>causal influence ($X \to F$)</strong>:
+          </p>
+          <ul class="list-disc list-inside space-y-1.5 text-slate-400">
+            <li><strong class="text-slate-200">Confounding (Common Cause $Z$):</strong> A latent confounder $Z$ (e.g., network exposure, patch latency, or user privilege level) can simultaneously drive both $X$ and $F$, inducing strong statistical association without any direct causal effect between $X$ and $F$.</li>
+            <li><strong class="text-slate-200">Symmetry of $\chi^2$:</strong> Because $\chi^2(X, F) \equiv \chi^2(F, X)$, observational contingency tables are directionally blind and cannot distinguish $X \to F$ from $F \to X$.</li>
+            <li><strong class="text-slate-200">Establishing Causality:</strong> Inferring causality requires randomized controlled interventions ($do(X=x)$), temporal ordering, or causal graphs adjusting for confounders.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    /* ==========================================================================
+       1. KATEX RENDER HELPER
+       ========================================================================== */
+    function renderAllMath() {
+      if (window.renderMathInElement) {
+        renderMathInElement(document.body, {
+          delimiters: [
+            { left: '$$', right: '$$', display: true },
+            { left: '$', right: '$', display: false }
+          ]
+        });
+      }
+    }
+
+    /* ==========================================================================
+       2. STATISTICAL SPECIAL FUNCTIONS (LOG-GAMMA, INCOMPLETE GAMMA, CHI2 PDF/CDF)
+       ========================================================================== */
+    function logGamma(z) {
+      const c = [
+        76.18009172947146, -86.50532032941677, 24.01409824083091,
+        -1.231739572450155, 0.001208650973866179, -0.000005395239384953
+      ];
+      let x = z;
+      let y = z;
+      let tmp = x + 5.5;
+      tmp -= (x + 0.5) * Math.log(tmp);
+      let ser = 1.000000000190015;
+      for (let j = 0; j < 6; j++) {
+        y += 1;
+        ser += c[j] / y;
+      }
+      return -tmp + Math.log(2.5066282746310005 * ser / x);
+    }
+
+    function gammaPSeries(a, x) {
+      const gln = logGamma(a);
+      if (x <= 0) return 0;
+      let ap = a;
+      let sum = 1.0 / a;
+      let del = sum;
+      for (let n = 1; n <= 200; n++) {
+        ap += 1.0;
+        del *= x / ap;
+        sum += del;
+        if (Math.abs(del) < Math.abs(sum) * 1e-14) break;
+      }
+      return sum * Math.exp(-x + a * Math.log(x) - gln);
+    }
+
+    function gammaQCF(a, x) {
+      const gln = logGamma(a);
+      let b = x + 1.0 - a;
+      let c = 1.0 / 1e-30;
+      let d = 1.0 / b;
+      let h = d;
+      for (let i = 1; i <= 200; i++) {
+        const an = -i * (i - a);
+        b += 2.0;
+        d = an * d + b;
+        if (Math.abs(d) < 1e-30) d = 1e-30;
+        c = b + an / c;
+        if (Math.abs(c) < 1e-30) c = 1e-30;
+        d = 1.0 / d;
+        const del = d * c;
+        h *= del;
+        if (Math.abs(del - 1.0) < 1e-14) break;
+      }
+      return Math.exp(-x + a * Math.log(x) - gln) * h;
+    }
+
+    function chiSquarePValue(chiSq, dof) {
+      if (chiSq <= 0 || dof <= 0) return 1.0;
+      const a = dof / 2.0;
+      const x = chiSq / 2.0;
+      if (x < a + 1.0) {
+        return Math.max(0, Math.min(1, 1.0 - gammaPSeries(a, x)));
+      }
+      return Math.max(0, Math.min(1, gammaQCF(a, x)));
+    }
+
+    function chiSquarePdf(x, dof) {
+      if (dof <= 0 || x <= 0) return dof === 2 ? 0.5 : 0;
+      const k = dof / 2.0;
+      const logPdf = (k - 1.0) * Math.log(x) - x / 2.0 - k * Math.log(2.0) - logGamma(k);
+      return Math.exp(logPdf);
+    }
+
+    function chiSquareCritical95(dof) {
+      if (dof <= 0) return NaN;
+      let lo = 0.0;
+      let hi = Math.max(20, dof * 5);
+      for (let iter = 0; iter < 60; iter++) {
+        const mid = 0.5 * (lo + hi);
+        if (chiSquarePValue(mid, dof) > 0.05) lo = mid;
+        else hi = mid;
+      }
+      return 0.5 * (lo + hi);
+    }
+
+    /* ==========================================================================
+       3. BIVARIATE DATASET GENERATORS (X, F) & EDGE-CASE PRESETS
+       ========================================================================== */
+    let currentDataset = [];
+    let currentFreqMode = 'rowCond';
+
+    function sampleCategorical(labels, probs) {
+      const u = Math.random();
+      let cum = 0;
+      for (let i = 0; i < labels.length; i++) {
+        cum += probs[i];
+        if (u <= cum) return labels[i];
+      }
+      return labels[labels.length - 1];
+    }
+
+    function generateScenarioPairs(scenario, N, alpha) {
+      const pairs = [];
+      if (scenario === 'dependentAttack') {
+        const xLabels = ['Phishing', 'Zero-Day', 'Brute Force', 'Insider'];
+        const xProbs = [0.35, 0.20, 0.30, 0.15];
+        const fLabels = ['Blocked', 'Exfiltration', 'Ransomware'];
+        const condProbs = {
+          'Phishing': [0.55, 0.20, 0.25],
+          'Zero-Day': [0.15, 0.55, 0.30],
+          'Brute Force': [0.75, 0.15, 0.10],
+          'Insider': [0.25, 0.60, 0.15]
+        };
+        for (let k = 0; k < N; k++) {
+          const x = sampleCategorical(xLabels, xProbs);
+          const f = sampleCategorical(fLabels, condProbs[x]);
+          pairs.push([x, f]);
+        }
+      } else if (scenario === 'independentTraffic') {
+        const xLabels = ['EU-Central', 'US-East', 'AP-South'];
+        const xProbs = [0.40, 0.35, 0.25];
+        const fLabels = ['TCP SYN', 'UDP Flood', 'ICMP Ping'];
+        const fProbs = [0.50, 0.30, 0.20];
+        for (let k = 0; k < N; k++) {
+          const x = sampleCategorical(xLabels, xProbs);
+          const f = sampleCategorical(fLabels, fProbs);
+          pairs.push([x, f]);
+        }
+      } else if (scenario === 'syntheticCoupled') {
+        const xLabels = ['Tier-1 (Strict)', 'Tier-2 (Moderate)', 'Tier-3 (Open)'];
+        const xProbs = [0.34, 0.33, 0.33];
+        const fLabels = ['Low Risk', 'Medium Risk', 'High Risk'];
+        const baseF = [0.40, 0.35, 0.25];
+        const coupledF = {
+          'Tier-1 (Strict)': [0.80, 0.15, 0.05],
+          'Tier-2 (Moderate)': [0.35, 0.45, 0.20],
+          'Tier-3 (Open)': [0.10, 0.30, 0.60]
+        };
+        for (let k = 0; k < N; k++) {
+          const x = sampleCategorical(xLabels, xProbs);
+          const mixedProbs = baseF.map((p, idx) => (1 - alpha) * p + alpha * coupledF[x][idx]);
+          const f = sampleCategorical(fLabels, mixedProbs);
+          pairs.push([x, f]);
+        }
+      }
+      return pairs;
+    }
+
+    function loadEdgePreset(type) {
+      const textarea = document.getElementById('customPairsText');
+      if (type === 'degenerate') {
+        textarea.value = [
+          'Phishing, Blocked',
+          'Phishing, Blocked',
+          'Phishing, Ransomware',
+          'Phishing, Exfiltrated',
+          'Phishing, Blocked'
+        ].join('\n');
+      } else if (type === 'sparse') {
+        textarea.value = [
+          'Phishing, Blocked',
+          'Phishing, Blocked',
+          'Phishing, Ransomware',
+          'ZeroDay, Exfiltrated',
+          'ZeroDay, Ransomware',
+          'BruteForce, Blocked',
+          'Insider, Exfiltrated'
+        ].join('\n');
+      }
+      parseCustomDataset();
+    }
+
+    function handleScenarioChange() {
+      const scenario = document.getElementById('scenarioSelect').value;
+      const simBox = document.getElementById('simControlsBox');
+      const couplingBox = document.getElementById('couplingSliderBox');
+      const customBox = document.getElementById('customInputBox');
+
+      if (scenario === 'customInput') {
+        simBox.classList.add('hidden');
+        customBox.classList.remove('hidden');
+        parseCustomDataset();
+      } else {
+        simBox.classList.remove('hidden');
+        customBox.classList.add('hidden');
+        if (scenario === 'syntheticCoupled') couplingBox.classList.remove('hidden');
+        else couplingBox.classList.add('hidden');
+        regeneratePresetData();
+      }
+    }
+
+    function regeneratePresetData() {
+      const scenario = document.getElementById('scenarioSelect').value;
+      if (scenario === 'customInput') {
+        parseCustomDataset();
+        return;
+      }
+      const N = parseInt(document.getElementById('sampleN').value);
+      const alpha = parseFloat(document.getElementById('couplingAlpha').value);
+      document.getElementById('sampleNDisp').textContent = N;
+      document.getElementById('couplingDisp').textContent = alpha.toFixed(2);
+
+      currentDataset = generateScenarioPairs(scenario, N, alpha);
+      analyzeAndRenderAll();
+    }
+
+    function parseCustomDataset() {
+      const raw = document.getElementById('customPairsText').value;
+      const errEl = document.getElementById('customParseError');
+      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const pairs = [];
+      for (const line of lines) {
+        const parts = line.split(/[,;\t]+/).map(s => s.trim()).filter(Boolean);
+        if (parts.length >= 2) {
+          pairs.push([parts[0], parts[1]]);
+        }
+      }
+      if (pairs.length === 0) {
+        errEl.textContent = '⚠ Enter at least one valid pair formatted as: CategoryX, CategoryF';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      errEl.classList.add('hidden');
+      currentDataset = pairs;
+      analyzeAndRenderAll();
+    }
+
+    function setFreqMode(mode) {
+      currentFreqMode = mode;
+      ['rowCond', 'colCond', 'joint'].forEach(id => {
+        const btn = document.getElementById(`freqBtn-${id}`);
+        if (id === mode) {
+          btn.classList.add('bg-eth-blue', 'text-white');
+          btn.classList.remove('text-slate-300');
+        } else {
+          btn.classList.remove('bg-eth-blue', 'text-white');
+          btn.classList.add('text-slate-300');
+        }
+      });
+      analyzeAndRenderAll();
+    }
+
+    /* ==========================================================================
+       4. CORE CONTINGENCY, EXPECTED FREQUENCY CHECK & CHI-SQUARE ENGINE
+       ========================================================================== */
+    function computeContingencyStats(pairs) {
+      const xSet = [];
+      const fSet = [];
+      const countMap = {};
+
+      for (const [x, f] of pairs) {
+        if (!xSet.includes(x)) xSet.push(x);
+        if (!fSet.includes(f)) fSet.push(f);
+        if (!countMap[x]) countMap[x] = {};
+        countMap[x][f] = (countMap[x][f] || 0) + 1;
+      }
+
+      const r = xSet.length;
+      const c = fSet.length;
+      const N = pairs.length;
+      const isDegenerate = (r < 2 || c < 2 || N === 0);
+
+      // Observed matrix O[i][j]
+      const O = Array.from({ length: r }, (_, i) =>
+        Array.from({ length: c }, (_, j) => (countMap[xSet[i]] && countMap[xSet[i]][fSet[j]]) ? countMap[xSet[i]][fSet[j]] : 0)
+      );
+
+      // Row and Column Marginals
+      const rowTotals = O.map(row => row.reduce((a, b) => a + b, 0));
+      const colTotals = Array.from({ length: c }, (_, j) => O.reduce((acc, row) => acc + row[j], 0));
+
+      // Expected matrix E[i][j] under independence
+      const E = Array.from({ length: r }, (_, i) =>
+        Array.from({ length: c }, (_, j) => (rowTotals[i] * colTotals[j]) / N)
+      );
+
+      // Expected frequency adequacy check (Cochran's conditions)
+      const totalCells = r * c;
+      let zeroExpCells = 0;
+      let lt1ExpCells = 0;
+      let lt5ExpCells = 0;
+      let minExpected = Infinity;
+
+      for (let i = 0; i < r; i++) {
+        for (let j = 0; j < c; j++) {
+          const e = E[i][j];
+          if (e < minExpected) minExpected = e;
+          if (e === 0) zeroExpCells++;
+          if (e < 1) lt1ExpCells++;
+          if (e < 5) lt5ExpCells++;
+        }
+      }
+
+      const pctGe5 = totalCells > 0 ? ((totalCells - lt5ExpCells) / totalCells) * 100 : 0;
+      const is2x2 = (r === 2 && c === 2);
+      const cochranValid = !isDegenerate && (
+        is2x2
+          ? (zeroExpCells === 0 && lt5ExpCells === 0)
+          : (zeroExpCells === 0 && lt1ExpCells === 0 && pctGe5 >= 80)
+      );
+
+      let chiSq = 0;
+      let maxContrib = -1;
+      let maxCellInfo = { x: xSet[0], f: fSet[0], obs: 0, exp: 0, contrib: 0 };
+
+      const contribMatrix = Array.from({ length: r }, (_, i) =>
+        Array.from({ length: c }, (_, j) => {
+          const e = E[i][j];
+          const o = O[i][j];
+          const contrib = e > 0 ? Math.pow(o - e, 2) / e : 0;
+          chiSq += contrib;
+          if (contrib > maxContrib) {
+            maxContrib = contrib;
+            maxCellInfo = { x: xSet[i], f: fSet[j], obs: o, exp: e, contrib };
+          }
+          return contrib;
+        })
+      );
+
+      const dof = isDegenerate ? 0 : (r - 1) * (c - 1);
+      const pValue = isDegenerate ? NaN : chiSquarePValue(chiSq, dof);
+      const crit95 = isDegenerate ? NaN : chiSquareCritical95(dof);
+      const minDim = Math.min(r - 1, c - 1);
+      const cramersV = (!isDegenerate && minDim > 0 && N > 0) ? Math.sqrt(chiSq / (N * minDim)) : NaN;
+
+      return {
+        xSet, fSet, r, c, N, isDegenerate,
+        O, rowTotals, colTotals, E, contribMatrix,
+        totalCells, zeroExpCells, lt1ExpCells, lt5ExpCells, minExpected, pctGe5, cochranValid, is2x2,
+        chiSq, dof, pValue, crit95, cramersV, maxCellInfo
+      };
+    }
+
+    /* ==========================================================================
+       5. CHART.JS INSTANCES & RENDERING
+       ========================================================================== */
+    Chart.defaults.color = '#94a3b8';
+    Chart.defaults.font.family = 'Inter';
+
+    let charts = {
+      conditional: null,
+      obsVsExp: null,
+      chiSqPdf: null
+    };
+
+    function destroyChart(key) {
+      if (charts[key]) {
+        charts[key].destroy();
+        charts[key] = null;
+      }
+    }
+
+    const PALETTE = [
+      'rgba(98, 126, 234, 0.85)',
+      'rgba(168, 85, 247, 0.85)',
+      'rgba(34, 197, 94, 0.85)',
+      'rgba(244, 63, 94, 0.85)',
+      'rgba(245, 158, 11, 0.85)'
+    ];
+
+    function analyzeAndRenderAll() {
+      const stats = computeContingencyStats(currentDataset);
+      const {
+        xSet, fSet, r, c, N, isDegenerate,
+        O, rowTotals, colTotals, E, contribMatrix,
+        totalCells, zeroExpCells, lt1ExpCells, lt5ExpCells, minExpected, pctGe5, cochranValid, is2x2,
+        chiSq, dof, pValue, crit95, cramersV, maxCellInfo
+      } = stats;
+
+      // Update Dimensions & Preview
+      document.getElementById('dimRDisp').textContent = `${r}${r < 2 ? ' (< 2!)' : ''}`;
+      document.getElementById('dimCDisp').textContent = `${c}${c < 2 ? ' (< 2!)' : ''}`;
+      document.getElementById('dimNDisp').textContent = N;
+      const previewStr = currentDataset.slice(0, 3).map(p => `(${p[0]}, ${p[1]})`).join(', ');
+      document.getElementById('rawSamplePreview').textContent = `Sample: [${previewStr}${currentDataset.length > 3 ? ', ...' : ''}]`;
+
+      // Handle Degenerate (< 2 categories) Alert Banner
+      const degBanner = document.getElementById('degenerateBanner');
+      if (isDegenerate) {
+        const missingParts = [];
+        if (r < 2) missingParts.push(`variable $X$ has only $r = ${r}$ category (${xSet.join(', ')})`);
+        if (c < 2) missingParts.push(`variable $F$ has only $c = ${c}$ category (${fSet.join(', ')})`);
+        degBanner.innerHTML = `
+          <div class="font-bold text-amber-300 flex items-center gap-2">
+            <span>⚠ Degenerate Contingency Table ($r = ${r}, c = ${c}$): Less Than Two Categories</span>
+          </div>
+          <p class="text-amber-100/90">
+            Pearson's $\\chi^2$ test of independence requires at least <strong>two distinct categories for both variables</strong> ($r \\ge 2$ and $c \\ge 2$) so that degrees of freedom $\\nu = (r-1)(c-1) \\ge 1$.
+            Currently, ${missingParts.join(' and ')}, yielding $\\nu = 0$ and $O_{ij} \\equiv E_{ij}$ identically. Add at least two levels to both $X$ and $F$ to perform the hypothesis test.
+          </p>
+        `;
+        degBanner.classList.remove('hidden');
+      } else {
+        degBanner.classList.add('hidden');
+      }
+
+      // 1. Render Observed Contingency Table
+      const obsTable = document.getElementById('observedTable');
+      obsTable.innerHTML = `
+        <thead class="bg-slate-900 text-slate-300 border-b border-slate-800">
+          <tr>
+            <th class="py-2.5 px-3 text-eth-blue">X \\ F</th>
+            ${fSet.map(f => `<th class="py-2.5 px-3 text-right">${f}</th>`).join('')}
+            <th class="py-2.5 px-3 text-right text-emerald-400">Row Total ($n_{i\\bullet}$)</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-800/80">
+          ${xSet.map((x, i) => `
+            <tr class="hover:bg-slate-900/50 transition">
+              <td class="py-2 px-3 font-bold text-white">${x}</td>
+              ${O[i].map(val => `<td class="py-2 px-3 text-right text-slate-200">${val}</td>`).join('')}
+              <td class="py-2 px-3 text-right font-bold text-emerald-400">${rowTotals[i]}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+        <tfoot class="bg-slate-900/90 border-t border-slate-700 font-bold">
+          <tr>
+            <td class="py-2.5 px-3 text-purple-400">Col Total ($n_{\\bullet j}$)</td>
+            ${colTotals.map(ct => `<td class="py-2.5 px-3 text-right text-purple-300">${ct}</td>`).join('')}
+            <td class="py-2.5 px-3 text-right text-amber-400">N = ${N}</td>
+          </tr>
+        </tfoot>
+      `;
+
+      // 2. Render Frequency Table (Row Conditional / Col Conditional / Joint & Marginal)
+      const freqTable = document.getElementById('frequencyTable');
+      const titleEl = document.getElementById('freqTableTitle');
+      const badgeEl = document.getElementById('freqFormulaBadge');
+      const captionEl = document.getElementById('freqTableCaption');
+
+      if (currentFreqMode === 'rowCond') {
+        titleEl.textContent = 'Row Conditional Frequencies f(F = yⱼ | X = xᵢ) = Oᵢⱼ / nᵢ•';
+        badgeEl.textContent = 'Each row sums to 1.000';
+        captionEl.textContent = 'Compare each row f(F | X = xᵢ) with the bottom Marginal Distribution f•ⱼ = n•ⱼ / N. Close alignment across rows is consistent with independence.';
+        freqTable.innerHTML = `
+          <thead class="bg-slate-900 text-slate-300 border-b border-slate-800">
+            <tr>
+              <th class="py-2.5 px-3 text-eth-blue">Condition X</th>
+              ${fSet.map(f => `<th class="py-2.5 px-3 text-right">f(${f} | X)</th>`).join('')}
+              <th class="py-2.5 px-3 text-right text-emerald-400">Row Sum</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-800/80">
+            ${xSet.map((x, i) => `
+              <tr class="hover:bg-slate-900/50 transition">
+                <td class="py-2 px-3 font-bold text-white">${x}</td>
+                ${O[i].map(val => `<td class="py-2 px-3 text-right text-sky-300">${(val / rowTotals[i]).toFixed(3)}</td>`).join('')}
+                <td class="py-2 px-3 text-right font-bold text-emerald-400">1.000</td>
+              </tr>
+            `).join('')}
+          </tbody>
+          <tfoot class="bg-slate-900/90 border-t border-slate-700 font-bold">
+            <tr>
+              <td class="py-2.5 px-3 text-amber-400">Marginal f•ⱼ</td>
+              ${colTotals.map(ct => `<td class="py-2.5 px-3 text-right text-amber-300">${(ct / N).toFixed(3)}</td>`).join('')}
+              <td class="py-2.5 px-3 text-right text-amber-400">1.000</td>
+            </tr>
+          </tfoot>
+        `;
+      } else if (currentFreqMode === 'colCond') {
+        titleEl.textContent = 'Column Conditional Frequencies f(X = xᵢ | F = yⱼ) = Oᵢⱼ / n•ⱼ';
+        badgeEl.textContent = 'Each column sums to 1.000';
+        captionEl.textContent = 'Compare each column f(X | F = yⱼ) with the rightmost Marginal Distribution fᵢ• = nᵢ• / N. Close alignment across columns is consistent with independence.';
+        freqTable.innerHTML = `
+          <thead class="bg-slate-900 text-slate-300 border-b border-slate-800">
+            <tr>
+              <th class="py-2.5 px-3 text-eth-blue">X \\ Condition F</th>
+              ${fSet.map(f => `<th class="py-2.5 px-3 text-right">f(X | ${f})</th>`).join('')}
+              <th class="py-2.5 px-3 text-right text-amber-400">Marginal fᵢ•</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-800/80">
+            ${xSet.map((x, i) => `
+              <tr class="hover:bg-slate-900/50 transition">
+                <td class="py-2 px-3 font-bold text-white">${x}</td>
+                ${O[i].map((val, j) => `<td class="py-2 px-3 text-right text-purple-300">${(val / colTotals[j]).toFixed(3)}</td>`).join('')}
+                <td class="py-2 px-3 text-right font-bold text-amber-300">${(rowTotals[i] / N).toFixed(3)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+          <tfoot class="bg-slate-900/90 border-t border-slate-700 font-bold">
+            <tr>
+              <td class="py-2.5 px-3 text-emerald-400">Col Sum</td>
+              ${fSet.map(() => `<td class="py-2.5 px-3 text-right text-emerald-400">1.000</td>`).join('')}
+              <td class="py-2.5 px-3 text-right text-amber-400">1.000</td>
+            </tr>
+          </tfoot>
+        `;
+      } else {
+        titleEl.textContent = 'Joint Relative Frequencies fᵢⱼ = Oᵢⱼ / N & Marginals (fᵢ•, f•ⱼ)';
+        badgeEl.textContent = 'Grand sum = 1.000';
+        captionEl.textContent = 'Under exact independence, each joint cell fᵢⱼ equals the product of its row and column marginals: fᵢⱼ = fᵢ• × f•ⱼ.';
+        freqTable.innerHTML = `
+          <thead class="bg-slate-900 text-slate-300 border-b border-slate-800">
+            <tr>
+              <th class="py-2.5 px-3 text-eth-blue">X \\ F</th>
+              ${fSet.map(f => `<th class="py-2.5 px-3 text-right">${f}</th>`).join('')}
+              <th class="py-2.5 px-3 text-right text-emerald-400">Marginal fᵢ•</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-800/80">
+            ${xSet.map((x, i) => `
+              <tr class="hover:bg-slate-900/50 transition">
+                <td class="py-2 px-3 font-bold text-white">${x}</td>
+                ${O[i].map(val => `<td class="py-2 px-3 text-right text-slate-200">${(val / N).toFixed(3)}</td>`).join('')}
+                <td class="py-2 px-3 text-right font-bold text-emerald-400">${(rowTotals[i] / N).toFixed(3)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+          <tfoot class="bg-slate-900/90 border-t border-slate-700 font-bold">
+            <tr>
+              <td class="py-2.5 px-3 text-purple-400">Marginal f•ⱼ</td>
+              ${colTotals.map(ct => `<td class="py-2.5 px-3 text-right text-purple-300">${(ct / N).toFixed(3)}</td>`).join('')}
+              <td class="py-2.5 px-3 text-right text-amber-400">1.000</td>
+            </tr>
+          </tfoot>
+        `;
+      }
+
+      // 3. Conditional Profile Chart (f(F | X = x_i) vs Marginal f_•j)
+      destroyChart('conditional');
+      const ctxCond = document.getElementById('conditionalChart').getContext('2d');
+      const condDatasets = xSet.map((x, i) => ({
+        label: `f(F | X=${x})`,
+        data: O[i].map(val => +(val / rowTotals[i]).toFixed(4)),
+        backgroundColor: PALETTE[i % PALETTE.length],
+        borderRadius: 4
+      }));
+      condDatasets.push({
+        label: 'Marginal f(F)',
+        data: colTotals.map(ct => +(ct / N).toFixed(4)),
+        backgroundColor: 'rgba(248, 250, 252, 0.9)',
+        borderColor: '#f59e0b',
+        borderWidth: 1.5,
+        borderRadius: 4
+      });
+
+      charts.conditional = new Chart(ctxCond, {
+        type: 'bar',
+        data: { labels: fSet, datasets: condDatasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          plugins: { legend: { labels: { color: '#cbd5e1', font: { size: 10 } } } },
+          scales: {
+            x: { grid: { display: false } },
+            y: { beginAtZero: true, max: 1, grid: { color: '#1e293b' }, title: { display: true, text: 'Relative Frequency' } }
+          }
+        }
+      });
+
+      // 4. Update KPI Cards (handling Degenerate vs Valid cases)
+      const decEl = document.getElementById('kpiDecision');
+      const decCard = document.getElementById('kpiDecisionCard');
+      const pValEl = document.getElementById('kpiPValue');
+
+      if (isDegenerate) {
+        document.getElementById('kpiChiSq').textContent = 'N/A';
+        document.getElementById('kpiChiCrit').textContent = 'Requires r ≥ 2 and c ≥ 2';
+        document.getElementById('kpiDof').textContent = '0';
+        document.getElementById('kpiDofFormula').textContent = `(${r} - 1) × (${c} - 1) = 0`;
+        pValEl.textContent = 'N/A';
+        pValEl.className = 'text-2xl font-mono font-bold mt-1 text-amber-400';
+        decEl.textContent = 'Test Undefined (< 2 Categories)';
+        decEl.className = 'text-base font-bold text-amber-400 mt-1';
+        decCard.className = 'bg-slate-950 p-4 rounded-xl border border-amber-500/40';
+        document.getElementById('kpiCramersV').textContent = 'Cramér\'s V: N/A (min dim = 0)';
+      } else {
+        const isDependent = pValue < 0.05;
+        document.getElementById('kpiChiSq').textContent = chiSq.toFixed(4);
+        document.getElementById('kpiChiCrit').textContent = `Critical χ²₀.₉₅,${dof} = ${crit95.toFixed(4)}`;
+        document.getElementById('kpiDof').textContent = dof;
+        document.getElementById('kpiDofFormula').textContent = `(${r} - 1) × (${c} - 1) = ${dof}`;
+        pValEl.textContent = pValue < 0.0001 ? pValue.toExponential(3) : pValue.toFixed(4);
+        pValEl.className = `text-2xl font-mono font-bold mt-1 ${isDependent ? 'text-rose-400' : 'text-emerald-400'}`;
+
+        if (isDependent) {
+          decEl.textContent = 'Reject H₀ → Statistically Dependent';
+          decEl.className = 'text-base font-bold text-rose-400 mt-1';
+          decCard.className = 'bg-slate-950 p-4 rounded-xl border border-rose-500/40';
+        } else {
+          decEl.textContent = 'Fail to Reject H₀ (Consistent with Independence)';
+          decEl.className = 'text-base font-bold text-emerald-400 mt-1';
+          decCard.className = 'bg-slate-950 p-4 rounded-xl border border-emerald-500/40';
+        }
+        document.getElementById('kpiCramersV').textContent = `Cramér's V = ${cramersV.toFixed(3)} (${cramersV < 0.1 ? 'Negligible' : cramersV < 0.3 ? 'Moderate' : 'Strong'})`;
+      }
+
+      // 5. Expected Frequency Check Banner (Cochran's Rule)
+      const checkBanner = document.getElementById('expectedCheckBanner');
+      if (isDegenerate) {
+        checkBanner.className = 'p-3 rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-200 text-xs leading-relaxed';
+        checkBanner.innerHTML = `
+          <strong>Expected Frequency Check (Not Applicable):</strong> Because $r = ${r}$ and $c = ${c}$ (at least one variable has fewer than 2 categories), expected counts trivially equal observed counts ($E_{ij} = O_{ij}$) and the $\\chi^2$ approximation does not apply.
+        `;
+      } else if (cochranValid) {
+        checkBanner.className = 'p-3 rounded-lg border border-emerald-500/35 bg-emerald-500/10 text-emerald-200 text-xs leading-relaxed';
+        checkBanner.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span><strong>✔ Expected Frequency Check Passed (Cochran's Rule):</strong> ${totalCells - lt5ExpCells}/${totalCells} cells (${pctGe5.toFixed(1)}%) have $E_{ij} \\ge 5$ and $\\min E_{ij} = ${minExpected.toFixed(2)} \\ge 1$.</span>
+            <span class="font-mono text-[11px] text-emerald-300">Asymptotic $\\chi^2_{${dof}}$ valid</span>
+          </div>
+        `;
+      } else {
+        const ruleDesc = is2x2
+          ? 'For a $2 \\times 2$ table, all 4 cells should satisfy $E_{ij} \\ge 5$.'
+          : 'Cochran\'s rule requires $\\ge 80\\%$ of cells with $E_{ij} \\ge 5$ and zero cells with $E_{ij} < 1$.';
+        checkBanner.className = 'p-3 rounded-lg border border-amber-500/45 bg-amber-500/10 text-amber-200 text-xs leading-relaxed';
+        checkBanner.innerHTML = `
+          <div class="font-bold text-amber-300">⚠ Expected Frequency Warning (Cochran's Approximation Rule Violated)</div>
+          <p class="mt-0.5">
+            Only <strong>${totalCells - lt5ExpCells}/${totalCells} cells (${pctGe5.toFixed(1)}%)</strong> have $E_{ij} \\ge 5$ (cells with $E_{ij} < 5$: <strong>${lt5ExpCells}</strong>; cells with $E_{ij} < 1$: <strong>${lt1ExpCells}</strong>; $\\min E_{ij} = ${minExpected.toFixed(2)}$). ${ruleDesc}
+            When expected counts are small, the asymptotic $\\chi^2_{${dof}}$ $p$-value may be distorted—consider increasing $N$, merging sparse categories, or using Fisher's exact / permutation test.
+          </p>
+        `;
+      }
+
+      // 6. Expected Table (highlighting cells with E_ij < 5)
+      const expTable = document.getElementById('expectedTable');
+      expTable.innerHTML = `
+        <thead class="bg-slate-900 text-slate-300 border-b border-slate-800">
+          <tr>
+            <th class="py-2.5 px-3 text-amber-400">X \\ F</th>
+            ${fSet.map(f => `<th class="py-2.5 px-3 text-right">${f}</th>`).join('')}
+            <th class="py-2.5 px-3 text-right text-emerald-400">Row Expected Sum</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-800/80">
+          ${xSet.map((x, i) => `
+            <tr class="hover:bg-slate-900/50 transition">
+              <td class="py-2 px-3 font-bold text-white">${x}</td>
+              ${E[i].map((eVal, j) => {
+                const isLow = eVal < 5;
+                return `
+                  <td class="py-2 px-3 text-right ${isLow ? 'bg-amber-500/10' : ''}">
+                    <span class="${isLow ? 'text-amber-300 font-semibold' : 'text-slate-200'}">${eVal.toFixed(2)}</span>
+                    ${isLow ? '<span class="text-[10px] text-amber-400 ml-1" title="Expected frequency < 5">⚠</span>' : ''}
+                    <span class="text-[10px] text-rose-400 ml-1">(+${contribMatrix[i][j].toFixed(2)})</span>
+                  </td>
+                `;
+              }).join('')}
+              <td class="py-2 px-3 text-right font-bold text-emerald-400">${rowTotals[i].toFixed(2)}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      `;
+
+      // 7. Observed vs Expected Grouped Bar Chart
+      destroyChart('obsVsExp');
+      const ctxOE = document.getElementById('obsVsExpChart').getContext('2d');
+      const cellLabels = [];
+      const obsFlat = [];
+      const expFlat = [];
+      for (let i = 0; i < r; i++) {
+        for (let j = 0; j < c; j++) {
+          cellLabels.push(`${xSet[i]} × ${fSet[j]}`);
+          obsFlat.push(O[i][j]);
+          expFlat.push(+E[i][j].toFixed(2));
+        }
+      }
+
+      charts.obsVsExp = new Chart(ctxOE, {
+        type: 'bar',
+        data: {
+          labels: cellLabels,
+          datasets: [
+            { label: 'Observed (Oᵢⱼ)', data: obsFlat, backgroundColor: 'rgba(98, 126, 234, 0.85)', borderRadius: 3 },
+            { label: 'Expected (Eᵢⱼ)', data: expFlat, backgroundColor: 'rgba(245, 158, 11, 0.75)', borderRadius: 3 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          plugins: { legend: { labels: { color: '#cbd5e1', font: { size: 10 } } } },
+          scales: {
+            x: { ticks: { font: { size: 9 }, maxRotation: 35 }, grid: { display: false } },
+            y: { beginAtZero: true, grid: { color: '#1e293b' } }
+          }
+        }
+      });
+
+      // 8. Chi-Square PDF & Critical Threshold Chart
+      destroyChart('chiSqPdf');
+      const pdfCanvas = document.getElementById('chiSqPdfChart');
+      const pdfPlaceholder = document.getElementById('chiSqPdfPlaceholder');
+
+      if (isDegenerate) {
+        pdfCanvas.classList.add('hidden');
+        pdfPlaceholder.classList.remove('hidden');
+      } else {
+        pdfCanvas.classList.remove('hidden');
+        pdfPlaceholder.classList.add('hidden');
+        const ctxPdf = pdfCanvas.getContext('2d');
+        const maxX = Math.max(crit95 * 1.8, Math.min(chiSq * 1.25, crit95 * 3.2), dof * 3);
+        const pts = 90;
+        const stepX = maxX / pts;
+        const pdfLabels = [];
+        const pdfMain = [];
+        const pdfTail = [];
+
+        for (let s = 1; s <= pts; s++) {
+          const xv = s * stepX;
+          const yv = chiSquarePdf(xv, dof);
+          pdfLabels.push(xv.toFixed(1));
+          pdfMain.push(yv);
+          pdfTail.push(xv >= crit95 ? yv : null);
+        }
+
+        charts.chiSqPdf = new Chart(ctxPdf, {
+          type: 'line',
+          data: {
+            labels: pdfLabels,
+            datasets: [
+              {
+                label: `χ² PDF (ν = ${dof})`,
+                data: pdfMain,
+                borderColor: '#38bdf8',
+                backgroundColor: 'rgba(56, 189, 248, 0.12)',
+                fill: true,
+                pointRadius: 0,
+                tension: 0.3
+              },
+              {
+                label: `Rejection Region (α = 0.05, χ² ≥ ${crit95.toFixed(2)})`,
+                data: pdfTail,
+                borderColor: '#f43f5e',
+                backgroundColor: 'rgba(244, 63, 94, 0.45)',
+                fill: true,
+                pointRadius: 0,
+                tension: 0.3
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: false,
+            plugins: { legend: { labels: { color: '#cbd5e1', font: { size: 10 } } } },
+            scales: {
+              x: { title: { display: true, text: `χ² Value (Observed χ² = ${chiSq.toFixed(2)})` }, grid: { color: '#1e293b' }, ticks: { maxTicksLimit: 10 } },
+              y: { beginAtZero: true, grid: { color: '#1e293b' }, title: { display: true, text: 'Density' } }
+            }
+          }
+        });
+      }
+
+      // 9. Dynamic Theoretical Interpretation (Corrected Formulation when H₀ is not rejected + Degenerate case)
+      const interpEl = document.getElementById('dynamicInterpretation');
+      if (isDegenerate) {
+        interpEl.innerHTML = `
+          <p>
+            The current dataset ($N = ${N}$) forms a degenerate $r \\times c = ${r} \\times ${c}$ contingency table with <strong class="text-amber-400 font-mono">ν = 0 degrees of freedom</strong>.
+          </p>
+          <p>
+            <strong class="text-white">Verdict — Hypothesis Test Not Applicable:</strong> Because at least one variable takes fewer than two distinct values, there is no cross-category variation to test. Every cell satisfies $O_{ij} = E_{ij}$ identically.
+          </p>
+          <p class="p-2.5 bg-slate-900 rounded-lg border border-slate-800 text-[11px] text-slate-300">
+            <strong>Action Required:</strong> Provide observations spanning at least two categories for both $X$ ($r \\ge 2$) and $F$ ($c \\ge 2$) to evaluate statistical independence.
+          </p>
+        `;
+      } else {
+        const isDependent = pValue < 0.05;
+        const pFmt = pValue < 0.0001 ? pValue.toExponential(3) : pValue.toFixed(4);
+        const cautionNote = !cochranValid
+          ? `<p class="p-2 bg-amber-500/10 rounded-lg border border-amber-500/30 text-[11px] text-amber-200"><strong>Caveat:</strong> Because ${lt5ExpCells}/${totalCells} cells have $E_{ij} &lt; 5$, treat this asymptotic $p$-value with caution.</p>`
+          : '';
+
+        if (isDependent) {
+          interpEl.innerHTML = `
+            <p>
+              For the current sample ($N = ${N}$, $\\nu = ${dof}$), the test yields
+              <strong class="text-rose-400 font-mono">χ² = ${chiSq.toFixed(4)} &gt; χ²₀.₉₅,${dof} = ${crit95.toFixed(4)}</strong>
+              with <strong class="text-rose-400 font-mono">p = ${pFmt} &lt; 0.05</strong>.
+            </p>
+            <p>
+              <strong class="text-white">Verdict — Statistically Dependent:</strong> We reject $H_0$ at $\\alpha = 0.05$. There is statistically significant evidence that $X$ and $F$ are associated, as conditional distributions $f(F \\mid X = x_i)$ differ substantially from the marginal $f_{\\bullet j}$.
+            </p>
+            <p class="p-2.5 bg-slate-900 rounded-lg border border-slate-800 text-[11px] text-slate-300">
+              <strong>Primary Driver:</strong> Cell <span class="font-mono text-amber-400">(${maxCellInfo.x}, ${maxCellInfo.f})</span> shows $O = ${maxCellInfo.obs}$ vs. expected $E = ${maxCellInfo.exp.toFixed(2)}$, contributing <span class="font-mono text-rose-400">${maxCellInfo.contrib.toFixed(2)}</span> to $\\chi^2$ (Cramér's $V = ${cramersV.toFixed(3)}$).
+            </p>
+            ${cautionNote}
+          `;
+        } else {
+          interpEl.innerHTML = `
+            <p>
+              For the current sample ($N = ${N}$, $\\nu = ${dof}$), the test yields
+              <strong class="text-emerald-400 font-mono">χ² = ${chiSq.toFixed(4)} ≤ χ²₀.₉₅,${dof} = ${crit95.toFixed(4)}</strong>
+              with <strong class="text-emerald-400 font-mono">p = ${pFmt} ≥ 0.05</strong>.
+            </p>
+            <p>
+              <strong class="text-white">Verdict — Fail to Reject $H_0$ (No Statistically Significant Evidence of Dependence):</strong> The data are <em>consistent with</em> statistical independence: observed deviations between $O_{ij}$ and $E_{ij}$ fall within expected random sampling variability.
+            </p>
+            <p class="p-2.5 bg-slate-900 rounded-lg border border-slate-800 text-[11px] text-slate-300">
+              <strong>Methodological Note:</strong> Failing to reject $H_0$ does <em>not</em> prove exact independence ($P(X,F) = P(X)P(F)$); weak associations may simply remain undetected at sample size $N = ${N}$ (Cramér's $V = ${cramersV.toFixed(3)}$).
+            </p>
+            ${cautionNote}
+          `;
+        }
+      }
+
+      renderAllMath();
+    }
+
+    /* ==========================================================================
+       INITIALIZE ON LOAD
+       ========================================================================== */
+    window.addEventListener('DOMContentLoaded', () => {
+      regeneratePresetData();
+    });
+  </script>
+</body>
+</html>
