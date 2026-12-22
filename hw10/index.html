@@ -1,0 +1,1795 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Homework — Poisson Process, Parabolic Regression &amp; Cauchy–Schwarz</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- KaTeX -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: { 50: '#f0fdf4', 500: '#22c55e', 600: '#16a34a' },
+            eth: { blue: '#627EEA', purple: '#8A5FFF', dark: '#0f172a' }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600&family=Inter:wght@300;400;500;600;700&display=swap');
+    body { font-family: 'Inter', sans-serif; }
+    code, pre, .font-mono { font-family: 'Fira Code', monospace; }
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #475569; border-radius: 4px; }
+    .custom-scroll::-webkit-scrollbar-track { background: #1e293b; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col antialiased">
+
+  <!-- Sticky Single-Page Header -->
+  <header class="border-b border-slate-800 bg-slate-900/85 backdrop-blur sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-4 py-3 sm:px-6 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-eth-blue to-purple-500 flex items-center justify-center shadow-lg shadow-eth-blue/20">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 18h4v-5h5v-4h5V5h4"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold tracking-tight text-white flex items-center gap-2">
+            Cybersecurity Stochastic Lab
+            <span class="text-xs px-2 py-0.5 rounded-full bg-eth-blue/20 text-eth-blue border border-eth-blue/30 font-medium">Homework</span>
+          </h1>
+          <p class="text-xs text-slate-400">Poisson Process Simulation, Parabolic Regression ($R^2$ vs. $r^2$), Cauchy–Schwarz &amp; Hölder Inequalities</p>
+        </div>
+      </div>
+
+      <!-- Quick Section Jump Links -->
+      <nav class="flex flex-wrap gap-1 bg-slate-800/90 p-1 rounded-xl text-xs font-medium border border-slate-700/60">
+        <a href="#ex1" class="px-3 py-1.5 rounded-lg bg-eth-blue/20 text-eth-blue hover:bg-eth-blue hover:text-white transition">
+          Ex. 1 — Poisson Lab
+        </a>
+        <a href="#ex1-proofs" class="px-3 py-1.5 rounded-lg text-slate-300 hover:bg-slate-700 hover:text-white transition">
+          Ex. 1 — Proofs
+        </a>
+        <a href="#ex2" class="px-3 py-1.5 rounded-lg text-slate-300 hover:bg-slate-700 hover:text-white transition">
+          Ex. 2 — Parabola &amp; R²
+        </a>
+        <a href="#sec1b" class="px-3 py-1.5 rounded-lg text-slate-300 hover:bg-slate-700 hover:text-white transition">
+          1.B — Cauchy–Schwarz
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 space-y-8">
+
+    <!-- =====================================================================
+         EXERCISE 1: POISSON PROCESS SIMULATION
+         ===================================================================== -->
+    <section id="ex1" class="scroll-mt-20 bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-4">
+        <div>
+          <div class="text-[11px] font-mono uppercase tracking-wider text-eth-blue font-semibold">Exercise 1 · Interactive Simulation</div>
+          <h2 class="text-xl font-bold text-white">Homogeneous Poisson Process $\{N(t), t \ge 0\}$ with Rate $\lambda$</h2>
+          <p class="text-xs text-slate-400 mt-0.5">Exact inverse-transform simulation ($T_j = -\frac{1}{\lambda}\ln U_j$): empirical vs. theoretical distributions of interarrival times $T_j$, $k$-th arrival time $S_k$, count $N(T)$, and pooled arrivals on $[0, T]$.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="flex gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs font-medium">
+            <button id="poisViewPdf" onclick="setPoissonView('pdf')" class="px-3 py-1.5 rounded-lg bg-eth-blue text-white transition">
+              PDF / Density
+            </button>
+            <button id="poisViewCdf" onclick="setPoissonView('cdf')" class="px-3 py-1.5 rounded-lg text-slate-300 hover:text-white transition">
+              CDF (KS Fit)
+            </button>
+          </div>
+          <button onclick="runPoissonSimulation()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-bold text-xs rounded-xl transition shadow">
+            ▶ Simulate Process
+          </button>
+        </div>
+      </div>
+
+      <!-- Controls + Sample Paths -->
+      <div class="grid grid-cols-1 lg:grid-cols-4 gap-4">
+        <div class="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-4">
+          <div>
+            <div class="flex justify-between items-center mb-1">
+              <label class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Arrival Rate ($\lambda$)</label>
+              <span id="poisLamDisp" class="text-xs font-mono text-emerald-400 font-bold">2.0</span>
+            </div>
+            <input type="range" id="poisLam" min="0.5" max="5.0" step="0.1" value="2.0" oninput="runPoissonSimulation()" class="w-full h-2 bg-slate-800 rounded appearance-none cursor-pointer accent-emerald-500">
+            <div class="text-[10px] text-slate-500 mt-0.5">e.g. intrusion alerts per second</div>
+          </div>
+
+          <div>
+            <div class="flex justify-between items-center mb-1">
+              <label class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Horizon ($T$)</label>
+              <span id="poisTDisp" class="text-xs font-mono text-eth-blue font-bold">4.0</span>
+            </div>
+            <input type="range" id="poisT" min="1.0" max="10.0" step="0.5" value="4.0" oninput="runPoissonSimulation()" class="w-full h-2 bg-slate-800 rounded appearance-none cursor-pointer accent-eth-blue">
+          </div>
+
+          <div>
+            <div class="flex justify-between items-center mb-1">
+              <label class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Arrival Index ($k$ for $S_k$)</label>
+              <span id="poisKDisp" class="text-xs font-mono text-purple-400 font-bold">4</span>
+            </div>
+            <input type="range" id="poisK" min="1" max="10" step="1" value="4" oninput="runPoissonSimulation()" class="w-full h-2 bg-slate-800 rounded appearance-none cursor-pointer accent-purple-500">
+          </div>
+
+          <div>
+            <div class="flex justify-between items-center mb-1">
+              <label class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Independent Runs ($M$)</label>
+              <span id="poisMDisp" class="text-xs font-mono text-amber-400 font-bold">1000</span>
+            </div>
+            <input type="range" id="poisM" min="200" max="3000" step="100" value="1000" oninput="runPoissonSimulation()" class="w-full h-2 bg-slate-800 rounded appearance-none cursor-pointer accent-amber-500">
+          </div>
+
+          <div class="p-3 bg-slate-900 rounded-lg border border-slate-800 text-[11px] font-mono space-y-1 text-slate-300">
+            <div class="text-slate-400 uppercase font-sans text-[10px] font-bold tracking-wider">Exact Theory Summary</div>
+            <div class="flex justify-between"><span>E[T<sub>j</sub>], Var(T<sub>j</sub>):</span><span id="theoTSummary" class="text-emerald-400 font-bold">—</span></div>
+            <div class="flex justify-between"><span>E[S<sub>k</sub>], Var(S<sub>k</sub>):</span><span id="theoSkSummary" class="text-purple-400 font-bold">—</span></div>
+            <div class="flex justify-between"><span>E[N(T)] = λT:</span><span id="theoNSummary" class="text-sky-400 font-bold">—</span></div>
+          </div>
+        </div>
+
+        <!-- Sample Paths Plot -->
+        <div class="lg:col-span-3 bg-slate-950 p-4 rounded-xl border border-slate-800 flex flex-col justify-between space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-xs uppercase tracking-wider text-slate-300 font-semibold">Sample Counting Paths $N(t)$ on $[0, T]$ (12 realizations)</h3>
+            <span class="text-[11px] font-mono text-slate-400">Dashed emerald line = Theoretical mean $\mathbb{E}[N(t)] = \lambda t$</span>
+          </div>
+          <div class="relative h-72 w-full">
+            <canvas id="poisPathsChart"></canvas>
+          </div>
+          <p class="text-[11px] text-slate-400">
+            To avoid <strong>right-censoring bias</strong> on interarrival and arrival distributions, every run generates at least $K_{\max} = \max(k, 5)$ uncensored events (and continues past $T$ whenever needed to compute the exact count $N(T)$).
+          </p>
+        </div>
+      </div>
+
+      <!-- 4 KPI Comparison Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-slate-950 p-4 rounded-xl border border-emerald-500/30">
+          <div class="text-[11px] text-emerald-400 uppercase font-semibold">Interarrival T<sub>j</sub> — Emp. vs Exp(λ)</div>
+          <div id="kpiTMean" class="text-lg font-mono font-bold text-white mt-1">—</div>
+          <div id="kpiTStats" class="text-[11px] font-mono text-slate-400 mt-1">—</div>
+        </div>
+
+        <div class="bg-slate-950 p-4 rounded-xl border border-purple-500/30">
+          <div id="kpiSkTitle" class="text-[11px] text-purple-400 uppercase font-semibold">k-th Arrival S<sub>k</sub> — Emp. vs Erlang(k, λ)</div>
+          <div id="kpiSkMean" class="text-lg font-mono font-bold text-white mt-1">—</div>
+          <div id="kpiSkStats" class="text-[11px] font-mono text-slate-400 mt-1">—</div>
+        </div>
+
+        <div class="bg-slate-950 p-4 rounded-xl border border-sky-500/30">
+          <div class="text-[11px] text-sky-400 uppercase font-semibold">Count N(T) — Emp. vs Poisson(λT)</div>
+          <div id="kpiNMean" class="text-lg font-mono font-bold text-white mt-1">—</div>
+          <div id="kpiNStats" class="text-[11px] font-mono text-slate-400 mt-1">—</div>
+        </div>
+
+        <div class="bg-slate-950 p-4 rounded-xl border border-amber-500/30">
+          <div class="text-[11px] text-amber-400 uppercase font-semibold">KS Distance (D) — Fixed i.i.d. Samples</div>
+          <div id="kpiKS" class="text-lg font-mono font-bold text-amber-300 mt-1">—</div>
+          <div id="kpiKSCrit" class="text-[11px] font-mono text-slate-400 mt-1">—</div>
+        </div>
+      </div>
+
+      <!-- 2x2 Distribution Charts -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- Interarrival Distribution -->
+        <div class="bg-slate-950 p-4 rounded-xl border border-slate-800">
+          <div class="flex justify-between items-center mb-2">
+            <h3 id="titleTChart" class="text-xs uppercase tracking-wider text-emerald-400 font-semibold">Interarrival Times T<sub>j</sub> vs. Exp(λ)</h3>
+            <span id="badgeTCount" class="text-[10px] font-mono text-slate-400">—</span>
+          </div>
+          <div class="relative h-56 w-full"><canvas id="poisInterChart"></canvas></div>
+          <p class="text-[11px] text-slate-400 mt-2">Density normalized so total histogram area = $1$, directly overlaid with $f_T(t) = \lambda e^{-\lambda t}$ (or CDF $1 - e^{-\lambda t}$).</p>
+        </div>
+
+        <!-- k-th Arrival Time Distribution -->
+        <div class="bg-slate-950 p-4 rounded-xl border border-slate-800">
+          <div class="flex justify-between items-center mb-2">
+            <h3 id="titleSkChart" class="text-xs uppercase tracking-wider text-purple-400 font-semibold">k-th Arrival Time S<sub>k</sub> vs. Erlang(k, λ)</h3>
+            <span id="badgeSkCount" class="text-[10px] font-mono text-slate-400">—</span>
+          </div>
+          <div class="relative h-56 w-full"><canvas id="poisArrivalChart"></canvas></div>
+          <p class="text-[11px] text-slate-400 mt-2">For $k = 1$, $\operatorname{Erlang}(1, \lambda)$ equals $\operatorname{Exp}(\lambda)$; as $k$ grows, $S_k$ approaches a Gaussian shape by CLT.</p>
+        </div>
+
+        <!-- Count N(T) Distribution -->
+        <div class="bg-slate-950 p-4 rounded-xl border border-slate-800">
+          <div class="flex justify-between items-center mb-2">
+            <h3 class="text-xs uppercase tracking-wider text-sky-400 font-semibold">Count N(T) vs. Poisson(λT) PMF</h3>
+            <span id="badgeNCount" class="text-[10px] font-mono text-slate-400">—</span>
+          </div>
+          <div class="relative h-56 w-full"><canvas id="poisCountChart"></canvas></div>
+          <p class="text-[11px] text-slate-400 mt-2">Verifies $\mathbb{E}[N(T)] = \operatorname{Var}(N(T)) = \lambda T$ and $P(N(T) = k) = \frac{(\lambda T)^k e^{-\lambda T}}{k!}$.</p>
+        </div>
+
+        <!-- Conditional Uniformity of Pooled Arrivals in [0, T] -->
+        <div class="bg-slate-950 p-4 rounded-xl border border-slate-800">
+          <div class="flex justify-between items-center mb-2">
+            <h3 class="text-xs uppercase tracking-wider text-amber-400 font-semibold">Pooled Arrival Times in [0, T] vs. Uniform(0, T)</h3>
+            <span id="badgeUnifCount" class="text-[10px] font-mono text-slate-400">—</span>
+          </div>
+          <div class="relative h-56 w-full"><canvas id="poisUnifChart"></canvas></div>
+          <p class="text-[11px] text-slate-400 mt-2">Conditioned on $N(T) = n$, unordered arrival times are i.i.d. $\operatorname{Uniform}[0, T]$ (density $\frac{1}{T}$). On this pooled sample, the comparison is <strong>primarily descriptive</strong>: no fixed-sample KS critical threshold is applied because the total count $N_{\text{tot}}$ is random and aggregates sequential arrivals across runs.</p>
+        </div>
+      </div>
+
+      <!-- Formal Goodness-of-Fit Comparison Table -->
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs border border-slate-800 rounded-xl overflow-hidden">
+          <thead class="bg-slate-950 text-slate-300 font-semibold border-b border-slate-800">
+            <tr>
+              <th class="py-2.5 px-4">Quantity</th>
+              <th class="py-2.5 px-4 text-sky-300">Theoretical Law</th>
+              <th class="py-2.5 px-4 text-emerald-400">Empirical Mean</th>
+              <th class="py-2.5 px-4 text-emerald-300">Theoretical Mean</th>
+              <th class="py-2.5 px-4 text-rose-400">Empirical Var</th>
+              <th class="py-2.5 px-4 text-rose-300">Theoretical Var</th>
+              <th class="py-2.5 px-4 text-amber-300">KS Discrepancy D / Fit Note</th>
+            </tr>
+          </thead>
+          <tbody id="poisTableBody" class="divide-y divide-slate-800/80 bg-slate-950/60 font-mono text-[11px]">
+            <!-- Populated dynamically -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Live Textual Results & Distribution Comparison Commentary -->
+      <div id="poisConclusionBox" class="bg-slate-950 border border-slate-800 rounded-xl p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
+          <div>
+            <h3 class="text-sm font-bold text-white">Simulation Results &amp; Distribution Comparison</h3>
+            <p class="text-[11px] text-slate-400">Auto-generated interpretation of the active run's empirical vs. theoretical distributions (updates on every press of <strong>Simulate Process</strong>).</p>
+          </div>
+          <span id="poisRunMeta" class="text-[11px] font-mono px-2.5 py-1 rounded-full bg-eth-blue/15 text-eth-blue border border-eth-blue/30">
+            Initializing...
+          </span>
+        </div>
+        <div id="poisConclusionBody" class="text-xs text-slate-300 leading-relaxed space-y-3">
+          <!-- Populated dynamically by runPoissonSimulation() -->
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         EXERCISE 1: THEORETICAL PROOFS
+         ===================================================================== -->
+    <section id="ex1-proofs" class="scroll-mt-20 bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-6">
+      <div class="border-b border-slate-800 pb-4">
+        <div class="text-[11px] font-mono uppercase tracking-wider text-emerald-400 font-semibold">Exercise 1 · Mathematical Proofs</div>
+        <h2 class="text-xl font-bold text-white">Theoretical Proofs: Interarrival Times, Arrival Times &amp; Order-Statistic Property</h2>
+        <p class="text-xs text-slate-400 mt-0.5">Derived from the axioms of a homogeneous Poisson process: $N(0)=0$, independent increments, and $N(t+s)-N(s) \sim \operatorname{Poisson}(\lambda t)$.</p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 text-xs text-slate-300 leading-relaxed">
+        <!-- Proof 1: Interarrival Times -->
+        <div class="p-5 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
+          <h3 class="font-bold text-emerald-400 text-sm border-b border-slate-800 pb-2">1. Proof: $T_k \stackrel{\text{i.i.d.}}{\sim} \operatorname{Exp}(\lambda)$</h3>
+          <p><strong class="text-white">First interarrival $T_1 = S_1$:</strong> The event $\{T_1 &gt; t\}$ means no events occur in $[0, t]$, i.e., $\{N(t) = 0\}$:</p>
+          <div class="p-2 bg-slate-900 rounded font-mono text-center text-emerald-300 overflow-x-auto">
+            $$ P(T_1 &gt; t) = P(N(t) = 0) = \frac{(\lambda t)^0 e^{-\lambda t}}{0!} = e^{-\lambda t} \quad (t \ge 0) $$
+          </div>
+          <p>Thus $F_{T_1}(t) = 1 - e^{-\lambda t}$, and differentiating yields $f_{T_1}(t) = \lambda e^{-\lambda t}$ for $t \ge 0$, so $T_1 \sim \operatorname{Exp}(\lambda)$.</p>
+          <p><strong class="text-white">General $T_k = S_k - S_{k-1}$ ($k \ge 2$):</strong> Given $T_1 = t_1, \dots, T_{k-1} = t_{k-1}$, set $s = \sum_{j=1}^{k-1} t_j$. The event $\{T_k &gt; t\}$ equals $\{N(s+t) - N(s) = 0\}$, which depends only on the interval $(s, s+t]$:</p>
+          <div class="p-2 bg-slate-900 rounded font-mono text-center text-slate-200 overflow-x-auto">
+            $$ P(T_k &gt; t \mid T_1 = t_1, \dots, T_{k-1} = t_{k-1}) = P(N(s+t) - N(s) = 0) = e^{-\lambda t} $$
+          </div>
+          <p>by <em>independent</em> and <em>stationary</em> increments. Because the right-hand side does not depend on $(t_1, \dots, t_{k-1})$, $T_k$ is independent of previous interarrivals and identically distributed as $\operatorname{Exp}(\lambda)$, with $\mathbb{E}[T_k] = \frac{1}{\lambda}$ and $\operatorname{Var}(T_k) = \frac{1}{\lambda^2}$. $\blacksquare$</p>
+        </div>
+
+        <!-- Proof 2: Arrival Times Erlang(k, lambda) -->
+        <div class="p-5 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
+          <h3 class="font-bold text-purple-400 text-sm border-b border-slate-800 pb-2">2. Proof: $S_k \sim \operatorname{Erlang}(k, \lambda) = \operatorname{Gamma}(k, \lambda)$</h3>
+          <p><strong class="text-white">Method A (Counting Duality):</strong> The $k$-th event occurs by time $t$ iff at least $k$ events occur in $[0, t]$, i.e., $\{S_k \le t\} \iff \{N(t) \ge k\}$:</p>
+          <div class="p-2 bg-slate-900 rounded font-mono text-center text-purple-300 overflow-x-auto">
+            $$ F_{S_k}(t) = P(N(t) \ge k) = 1 - \sum_{j=0}^{k-1} \frac{(\lambda t)^j e^{-\lambda t}}{j!} \quad (t \ge 0) $$
+          </div>
+          <p>Differentiating with respect to $t$ produces a telescoping sum (all terms cancel except $j = k-1$):</p>
+          <div class="p-2 bg-slate-900 rounded font-mono text-center text-slate-200 overflow-x-auto">
+            $$ f_{S_k}(t) = \sum_{j=0}^{k-1}\lambda\frac{(\lambda t)^j e^{-\lambda t}}{j!} - \sum_{j=1}^{k-1}\lambda\frac{(\lambda t)^{j-1} e^{-\lambda t}}{(j-1)!} = \frac{\lambda^k t^{k-1} e^{-\lambda t}}{(k-1)!} $$
+          </div>
+          <p><strong class="text-white">Method B (MGF Check):</strong> Since $S_k = \sum_{j=1}^k T_j$ with $T_j \stackrel{\text{i.i.d.}}{\sim} \operatorname{Exp}(\lambda)$ and $M_T(s) = \frac{\lambda}{\lambda - s}$ ($s &lt; \lambda$):</p>
+          <div class="p-2 bg-slate-900 rounded font-mono text-center text-emerald-300 overflow-x-auto">
+            $$ M_{S_k}(s) = \prod_{j=1}^k M_T(s) = \left(\frac{\lambda}{\lambda - s}\right)^k \implies S_k \sim \operatorname{Gamma}(k, \lambda) $$
+          </div>
+          <p>Hence $\mathbb{E}[S_k] = \frac{k}{\lambda}$ and $\operatorname{Var}(S_k) = \frac{k}{\lambda^2}$. $\blacksquare$</p>
+        </div>
+
+        <!-- Proof 3: Memoryless & Conditional Uniformity -->
+        <div class="p-5 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
+          <h3 class="font-bold text-amber-400 text-sm border-b border-slate-800 pb-2">3. Bonus: Conditional Uniformity on $[0, T]$</h3>
+          <p>
+            Conditioned on $\{N(T) = n\}$, the ordered arrival times $(S_1, \dots, S_n)$ have the exact joint density of the order statistics of $n$ i.i.d. $\operatorname{Uniform}[0, T]$ variables.
+          </p>
+          <p>Indeed, for $0 &lt; s_1 &lt; \dots &lt; s_n &lt; T$, the joint density of $(S_1, \dots, S_n, S_{n+1})$ is $\prod_{j=1}^{n+1} \lambda e^{-\lambda(s_j - s_{j-1})} = \lambda^{n+1} e^{-\lambda s_{n+1}}$ (with $s_0 = 0$). Integrating $s_{n+1}$ over $(T, \infty)$:</p>
+          <div class="p-2 bg-slate-900 rounded font-mono text-center text-amber-300 overflow-x-auto">
+            $$ f_{S_1,\dots,S_n, N(T)=n}(s_1,\dots,s_n) = \int_T^\infty \lambda^{n+1}e^{-\lambda s_{n+1}}\,ds_{n+1} = \lambda^n e^{-\lambda T} $$
+          </div>
+          <p>Dividing by $P(N(T) = n) = \frac{(\lambda T)^n e^{-\lambda T}}{n!}$ cancels $\lambda^n e^{-\lambda T}$ identically:</p>
+          <div class="p-2 bg-slate-900 rounded font-mono text-center text-emerald-300 overflow-x-auto">
+            $$ f_{S_1,\dots,S_n \mid N(T)=n}(s_1,\dots,s_n) = \frac{n!}{T^n} \quad (0 &lt; s_1 &lt; \dots &lt; s_n &lt; T) $$
+          </div>
+          <p class="text-[11px] text-slate-400">
+            Removing the ordering divides by $n!$, giving $\frac{1}{T^n}$: unordered arrivals in $[0, T]$ are i.i.d. $\operatorname{Uniform}[0, T]$, explaining the flat empirical profile seen in the descriptive pooled histogram above. $\blacksquare$
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         EXERCISE 2: PARABOLIC (QUADRATIC) REGRESSION & R² VS. r²
+         ===================================================================== -->
+    <section id="ex2" class="scroll-mt-20 bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-4">
+        <div>
+          <div class="text-[11px] font-mono uppercase tracking-wider text-purple-400 font-semibold">Exercise 2 · Quadratic Regression &amp; R² Analysis</div>
+          <h2 class="text-xl font-bold text-white">Parabolic Regression ($\hat{y} = a + bx + cx^2$) vs. Linear Fit &amp; Pearson $r^2$</h2>
+          <p class="text-xs text-slate-400 mt-0.5">Centered/scaled OLS normal equations ($\mathbf{X}^T\mathbf{X}\hat{\boldsymbol{\beta}} = \mathbf{X}^T\mathbf{y}$) comparing $R^2_{\text{quad}}$, $r^2_{y,\hat{y}}$, $r^2_{xy} = R^2_{\text{lin}}$, and Adjusted $R^2$.</p>
+        </div>
+        <span class="text-xs font-mono px-3 py-1 rounded-lg bg-purple-500/10 text-purple-300 border border-purple-500/30">
+          Linear in Parameters · $R^2_{\text{quad}} \ge r^2_{xy}$
+        </span>
+      </div>
+
+      <!-- Degenerate Banner -->
+      <div id="quadDegenerateBanner" class="hidden p-4 rounded-xl bg-amber-500/10 border border-amber-500/40 text-xs text-amber-200"></div>
+
+      <!-- Controls + Scatter Plot -->
+      <div class="grid grid-cols-1 lg:grid-cols-4 gap-5">
+        <div class="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-4">
+          <div>
+            <label class="text-xs uppercase tracking-wider text-slate-400 font-semibold mb-1.5 block">Dataset Preset</label>
+            <select id="quadPresetSelect" onchange="handleQuadPreset()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs font-mono text-slate-200 focus:outline-none focus:border-eth-blue">
+              <option value="pureParab">1. Pure Parabola (y = x² - 4, r_xy = 0, R² = 1)</option>
+              <option value="noisyQuad" selected>2. Noisy Convex (Load vs Latency ms)</option>
+              <option value="invQuad">3. Noisy Concave (Controls vs Net ROI)</option>
+              <option value="exactC0">4. Non-Linear Data with ĉ = 0 Exact (R² = r²!)</option>
+              <option value="linNoise">5. Linear + Noise (Overfitting Adj. R² Check)</option>
+              <option value="shiftedYears">6. Large-X Offset (2020–2026 Stability Test)</option>
+              <option value="custom">7. Custom (x, y) Dataset Input</option>
+            </select>
+          </div>
+
+          <div id="quadCustomBox" class="hidden space-y-2.5">
+            <label class="text-[11px] uppercase tracking-wider text-amber-400 font-semibold block">Pairs `x, y` (one per line)</label>
+            <textarea id="quadCustomText" rows="6" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-[11px] font-mono text-slate-200 focus:outline-none focus:border-eth-blue">-3, 5
+-2, 0
+-1, -2.5
+0, -4.2
+1, -2.8
+2, 0.3
+3, 5.1</textarea>
+            <div id="quadParseMsg" class="hidden text-[11px] font-mono text-rose-400"></div>
+            <button onclick="parseQuadCustom()" class="w-full py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-lg transition">
+              Fit Parabola &amp; Line
+            </button>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button onclick="loadQuadEdge('twoX')" class="py-1 px-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-mono text-amber-300 rounded-lg transition">
+                Test 2 dist. X
+              </button>
+              <button onclick="loadQuadEdge('threePts')" class="py-1 px-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-mono text-sky-300 rounded-lg transition">
+                Test 3 pts fit
+              </button>
+            </div>
+          </div>
+
+          <div class="p-3 bg-slate-900 rounded-lg border border-slate-800 space-y-2 text-xs">
+            <div class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Plot Overlays</div>
+            <label class="flex items-center gap-2 cursor-pointer text-slate-300">
+              <input type="checkbox" id="toggleQuadLine" checked onchange="renderQuadAll()" class="accent-sky-400">
+              <span class="text-[11px]">Show linear fit (comparison)</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer text-slate-300">
+              <input type="checkbox" id="toggleQuadRes" checked onchange="renderQuadAll()" class="accent-emerald-500">
+              <span class="text-[11px]">Vertical residuals (parabola)</span>
+            </label>
+          </div>
+
+          <div class="p-3 bg-slate-900 rounded-lg border border-slate-800 text-[11px] font-mono space-y-1 text-slate-300">
+            <div class="font-sans text-[10px] uppercase font-bold text-slate-400">Fitted Parabola</div>
+            <div id="quadEqDisp" class="text-emerald-400 font-bold break-all">—</div>
+            <div id="quadCenteredNote" class="hidden text-[10px] text-amber-300 pt-1 break-all"></div>
+            <div class="flex justify-between pt-1 border-t border-slate-800"><span>Shape:</span><span id="quadShape" class="text-purple-300 font-bold">—</span></div>
+            <div class="flex justify-between"><span>Vertex (x<sub>v</sub>, y<sub>v</sub>):</span><span id="quadVertex" class="text-amber-400 font-bold">—</span></div>
+            <div class="flex justify-between"><span>Sample n:</span><span id="quadN" class="text-white font-bold">—</span></div>
+          </div>
+        </div>
+
+        <!-- Main Plot -->
+        <div class="lg:col-span-3 bg-slate-950 p-4 rounded-xl border border-slate-800 flex flex-col justify-between space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-xs uppercase tracking-wider text-slate-300 font-semibold">Parabolic Fit ($\hat{y} = a + bx + cx^2$) vs. Linear Fit ($\hat{y} = a_1 + b_1x$)</h3>
+            <div class="flex flex-wrap gap-3 text-[10px] font-mono text-slate-400">
+              <span class="flex items-center gap-1"><span class="w-3 h-0.5 bg-emerald-400 inline-block"></span> Parabola OLS</span>
+              <span class="flex items-center gap-1"><span class="w-3 h-0.5 bg-sky-400 inline-block border-t border-dashed"></span> Line OLS</span>
+              <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 bg-amber-400 inline-block rotate-45"></span> Vertex</span>
+            </div>
+          </div>
+          <div class="relative h-80 w-full">
+            <canvas id="quadScatterChart"></canvas>
+          </div>
+          <div id="quadCoincidenceBanner" class="p-2.5 rounded-lg bg-slate-900 border border-slate-800 text-[11px] font-mono text-slate-300">
+            —
+          </div>
+        </div>
+      </div>
+
+      <!-- 5-Card R² vs r² Comparison -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <div class="bg-slate-950 p-4 rounded-xl border border-emerald-500/35">
+          <div class="text-[10px] text-emerald-400 uppercase font-semibold">Parabola R²<sub>quad</sub></div>
+          <div id="kpiQuadR2" class="text-xl font-mono font-bold text-emerald-400 mt-1">—</div>
+          <div class="text-[10px] font-mono text-slate-400 mt-1">1 − SSE<sub>quad</sub> / SST</div>
+        </div>
+
+        <div class="bg-slate-950 p-4 rounded-xl border border-purple-500/35">
+          <div class="text-[10px] text-purple-400 uppercase font-semibold">Squared Corr r²<sub>y,ŷ</sub></div>
+          <div id="kpiRyyhat2" class="text-xl font-mono font-bold text-purple-300 mt-1">—</div>
+          <div id="kpiRyyhatDiff" class="text-[10px] font-mono text-slate-400 mt-1">Matches R²<sub>quad</sub></div>
+        </div>
+
+        <div class="bg-slate-950 p-4 rounded-xl border border-sky-500/35">
+          <div class="text-[10px] text-sky-400 uppercase font-semibold">Pearson r²<sub>xy</sub> (= R²<sub>lin</sub>)</div>
+          <div id="kpiRxy2" class="text-xl font-mono font-bold text-sky-300 mt-1">—</div>
+          <div id="kpiRxyVal" class="text-[10px] font-mono text-slate-400 mt-1">r<sub>xy</sub> = —</div>
+        </div>
+
+        <div class="bg-slate-950 p-4 rounded-xl border border-amber-500/35">
+          <div class="text-[10px] text-amber-400 uppercase font-semibold">Gain ΔR² = R²<sub>q</sub> − r²<sub>xy</sub></div>
+          <div id="kpiDeltaR2" class="text-xl font-mono font-bold text-amber-300 mt-1">—</div>
+          <div id="kpiCHat" class="text-[10px] font-mono text-slate-400 mt-1">ĉ = —</div>
+        </div>
+
+        <div class="bg-slate-950 p-4 rounded-xl border border-slate-800">
+          <div class="text-[10px] text-rose-400 uppercase font-semibold">Adjusted R² (q vs. lin)</div>
+          <div id="kpiAdjR2" class="text-sm font-mono font-bold text-white mt-2 leading-tight">—</div>
+          <div id="kpiAdjNote" class="text-[10px] font-mono text-slate-400 mt-1">p=3 vs p=2 penalty</div>
+        </div>
+      </div>
+
+      <!-- Residual & ANOVA Comparison Charts -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="bg-slate-950 p-4 rounded-xl border border-slate-800">
+          <h3 class="text-xs uppercase tracking-wider text-rose-400 font-semibold mb-2">Residuals Comparison: Linear vs. Parabolic Fit</h3>
+          <div class="relative h-52 w-full"><canvas id="quadResidualsChart"></canvas></div>
+          <p class="text-[11px] text-slate-400 mt-2">When true data curve quadratically, linear residuals form a systematic U/∩ pattern while parabolic residuals scatter around $0$.</p>
+        </div>
+
+        <div class="bg-slate-950 p-4 rounded-xl border border-slate-800">
+          <h3 class="text-xs uppercase tracking-wider text-eth-blue font-semibold mb-2">Sum-of-Squares Decomposition (SST = SSR + SSE)</h3>
+          <div class="relative h-52 w-full"><canvas id="quadAnovaChart"></canvas></div>
+          <p class="text-[11px] text-slate-400 mt-2">Because the parabola includes an intercept and is linear in $(a, b, c)$, $\sum e_i = 0$ and $\text{SST} = \text{SSR} + \text{SSE}$ holds identically.</p>
+        </div>
+      </div>
+
+      <!-- Theory Box: Derivation & R² vs r² Analysis -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 text-xs text-slate-300 leading-relaxed">
+        <div class="p-5 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
+          <h3 class="font-bold text-eth-blue text-sm border-b border-slate-800 pb-2">1. Normal Equations for $(a, b, c)$</h3>
+          <p>Minimizing $S(a, b, c) = \sum_{i=1}^n (y_i - a - bx_i - cx_i^2)^2$ gives $\frac{\partial S}{\partial a} = \frac{\partial S}{\partial b} = \frac{\partial S}{\partial c} = 0$, i.e. the linear system $\mathbf{X}^T\mathbf{X}\hat{\boldsymbol{\beta}} = \mathbf{X}^T\mathbf{y}$:</p>
+          <div class="p-2 bg-slate-900 rounded font-mono text-center text-emerald-300 overflow-x-auto text-[10px]">
+            $$ \begin{pmatrix} n &amp; \sum x_i &amp; \sum x_i^2 \\ \sum x_i &amp; \sum x_i^2 &amp; \sum x_i^3 \\ \sum x_i^2 &amp; \sum x_i^3 &amp; \sum x_i^4 \end{pmatrix} \begin{pmatrix} a \\ b \\ c \end{pmatrix} = \begin{pmatrix} \sum y_i \\ \sum x_i y_i \\ \sum x_i^2 y_i \end{pmatrix} $$
+          </div>
+          <p>With $\mathbf{X} = [\mathbf{1}, \mathbf{x}, \mathbf{x}^2]$, the Hessian $2\mathbf{X}^T\mathbf{X}$ is strictly positive definite iff there are at least <strong>3 distinct $x_i$ values</strong>. In code, we solve in standardized $u_i = (x_i - \bar{x})/s_x$ to avoid ill-conditioning when $x$ is large/shifted (Preset 6).</p>
+        </div>
+
+        <div class="p-5 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
+          <h3 class="font-bold text-amber-400 text-sm border-b border-slate-800 pb-2">2. Differences from Linear Regression</h3>
+          <ul class="list-disc list-inside space-y-1.5 text-slate-300">
+            <li><strong class="text-white">Nested Model Property:</strong> Setting $c=0$ recovers the line, so $R^2_{\text{quad}} \ge R^2_{\text{lin}} = r^2_{xy}$ <em>always</em>—even on pure random noise!</li>
+            <li><strong class="text-white">No Signed Correlation Analog:</strong> A line is monotonic (sign of $r_{xy}$ gives direction). A parabola reverses slope at its vertex $x_v = -\frac{b}{2c}$, so $R^2$ is nonnegative and captures fit, not direction.</li>
+            <li><strong class="text-white">Overfitting Risk:</strong> With $3$ distinct points, $R^2_{\text{quad}} = 1$ trivially by interpolation. Compare using <strong>Adjusted $R^2$</strong>: $R^2_{\text{adj}} = 1 - (1 - R^2)\frac{n-1}{n-p}$ ($p=3$ vs. $p=2$).</li>
+            <li><strong class="text-white">Intercept Requirement:</strong> Removing the intercept (or using a model nonlinear in parameters) breaks $\sum e_i = 0$ and $\text{SST} = \text{SSR} + \text{SSE}$, allowing $R^2 &lt; 0$.</li>
+          </ul>
+        </div>
+
+        <div class="p-5 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
+          <h3 class="font-bold text-purple-400 text-sm border-b border-slate-800 pb-2">3. When Does $R^2_{\text{quad}}$ Equal $r^2$?</h3>
+          <p>We must distinguish <strong>two different Pearson correlations</strong>:</p>
+          <p><strong class="text-white">(a) vs. $r^2_{xy}$ (correlation between $X$ and $Y$):</strong> Assuming $S_{yy} &gt; 0$ and $\ge 3$ distinct $x$'s, $R^2_{\text{quad}} = r^2_{xy}$ <strong>if and only if $\hat{c} = 0$</strong> (equivalently, the linear residual vector $\mathbf{e}_{\text{lin}}$ is orthogonal to $\mathbf{x}^2$). This includes collinear data <em>and</em> non-collinear cases like Preset 4!</p>
+          <p><strong class="text-white">(b) vs. $r^2_{y,\hat{y}}$ (correlation between observed $Y$ and fitted $\hat{Y}$):</strong> Because OLS with an intercept ensures $\mathbf{e} \perp (\hat{\mathbf{y}} - \bar{y}\mathbf{1})$:</p>
+          <div class="p-2 bg-slate-900 rounded font-mono text-center text-purple-300 overflow-x-auto">
+            $$ r^2_{y,\hat{y}} = \frac{\left(\sum (y_i-\bar{y})(\hat{y}_i-\bar{y})\right)^2}{\text{SST}\cdot\text{SSR}} = \frac{\text{SSR}^2}{\text{SST}\cdot\text{SSR}} = \frac{\text{SSR}}{\text{SST}} = R^2_{\text{quad}} $$
+          </div>
+          <p class="text-[11px] text-slate-400">Holds identically whenever $\text{SST} &gt; 0$ and $\text{SSR} &gt; 0$ (non-constant $\hat{\mathbf{y}}$), with $r_{y,\hat{y}} = +\sqrt{R^2_{\text{quad}}} \ge 0$.</p>
+        </div>
+      </div>
+
+      <!-- Audit Table -->
+      <div class="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-xs uppercase tracking-wider text-eth-blue font-semibold">Observation-by-Observation Parabolic vs. Linear Residuals Table</h3>
+          <span id="quadCheckSum" class="text-[11px] font-mono text-emerald-300">—</span>
+        </div>
+        <div class="overflow-x-auto max-h-64 custom-scroll">
+          <table class="w-full text-right text-[11px] border border-slate-800 rounded-xl overflow-hidden font-mono">
+            <thead class="bg-slate-900 text-slate-300 sticky top-0 border-b border-slate-800">
+              <tr>
+                <th class="py-2 px-3 text-left text-slate-400">i</th>
+                <th class="py-2 px-3 text-white">xᵢ</th>
+                <th class="py-2 px-3 text-white">yᵢ</th>
+                <th class="py-2 px-3 text-sky-300">ŷᵢ (line)</th>
+                <th class="py-2 px-3 text-sky-400">eᵢ (line)</th>
+                <th class="py-2 px-3 text-emerald-300">ŷᵢ (parabola)</th>
+                <th class="py-2 px-3 text-rose-400">eᵢ (parabola)</th>
+              </tr>
+            </thead>
+            <tbody id="quadTableBody" class="divide-y divide-slate-800/70 text-slate-300"></tbody>
+            <tfoot id="quadTableFoot" class="bg-slate-900/95 sticky bottom-0 border-t border-slate-700 font-bold text-white"></tfoot>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         SECTION 1.B: CAUCHY–SCHWARZ & HÖLDER INEQUALITIES
+         ===================================================================== -->
+    <section id="sec1b" class="scroll-mt-20 bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-6">
+      <div class="border-b border-slate-800 pb-4">
+        <div class="text-[11px] font-mono uppercase tracking-wider text-amber-400 font-semibold">Section 1.B · Analytical Inequalities &amp; Normalization of r</div>
+        <h2 class="text-xl font-bold text-white">Cauchy–Schwarz Inequality &amp; Its Generalization (Hölder's Inequality)</h2>
+        <p class="text-xs text-slate-400 mt-0.5">Complete proofs of $|\mathbf{x}\cdot\mathbf{y}| \le \|\mathbf{x}\|\|\mathbf{y}\|$ (guaranteeing $r \in [-1, 1]$) and $\sum |x_i y_i| \le \|\mathbf{x}\|_p \|\mathbf{y}\|_q$ ($\frac{1}{p}+\frac{1}{q}=1$), plus live geometric verifier.</p>
+      </div>
+
+      <!-- 3-Column Proofs -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 text-xs text-slate-300 leading-relaxed">
+        <!-- Proof of Cauchy-Schwarz -->
+        <div class="p-5 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
+          <h3 class="font-bold text-emerald-400 text-sm border-b border-slate-800 pb-2">1. Proof of Cauchy–Schwarz Inequality</h3>
+          <p>For all $\mathbf{x}, \mathbf{y} \in \mathbb{R}^n$, we prove $|\mathbf{x}\cdot\mathbf{y}| \le \|\mathbf{x}\|\|\mathbf{y}\|$, where $\|\mathbf{x}\| = \sqrt{\sum_{i=1}^n x_i^2}$.</p>
+          <p><strong class="text-white">Case 1 ($\mathbf{y} = \mathbf{0}$):</strong> Both sides equal $0$, so equality holds trivially.</p>
+          <p><strong class="text-white">Case 2 ($\mathbf{y} \ne \mathbf{0}$, so $\|\mathbf{y}\|^2 &gt; 0$):</strong> For every real scalar $t \in \mathbb{R}$, the squared Euclidean norm is nonnegative:</p>
+          <div class="p-2 bg-slate-900 rounded font-mono text-center text-emerald-300 overflow-x-auto">
+            $$ q(t) = \|\mathbf{x} + t\mathbf{y}\|^2 = \|\mathbf{y}\|^2 t^2 + 2(\mathbf{x}\cdot\mathbf{y})t + \|\mathbf{x}\|^2 \ge 0 $$
+          </div>
+          <p>A real quadratic opening upward ($\|\mathbf{y}\|^2 &gt; 0$) stays $\ge 0$ for all $t \in \mathbb{R}$ iff its discriminant satisfies $\Delta \le 0$:</p>
+          <div class="p-2 bg-slate-900 rounded font-mono text-center text-slate-200 overflow-x-auto">
+            $$ \Delta = 4(\mathbf{x}\cdot\mathbf{y})^2 - 4\|\mathbf{y}\|^2\|\mathbf{x}\|^2 \le 0 \implies |\mathbf{x}\cdot\mathbf{y}| \le \|\mathbf{x}\|\|\mathbf{y}\| $$
+          </div>
+          <p><strong class="text-white">Equality Condition:</strong> Equality holds iff $\mathbf{y} = \mathbf{0}$ or $\Delta = 0$, i.e., there exists $t^* = -\frac{\mathbf{x}\cdot\mathbf{y}}{\|\mathbf{y}\|^2}$ with $\|\mathbf{x} + t^*\mathbf{y}\| = 0 \iff \mathbf{x} = -t^*\mathbf{y}$ (<strong>linear dependence / collinearity</strong>). $\blacksquare$</p>
+        </div>
+
+        <!-- Application to Normalization of r -->
+        <div class="p-5 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
+          <h3 class="font-bold text-eth-blue text-sm border-b border-slate-800 pb-2">2. Consequence: Normalization $r \in [-1, 1]$</h3>
+          <p>Define the centered deviation vectors $\mathbf{u}, \mathbf{v} \in \mathbb{R}^n$ with components $u_i = x_i - \bar{x}$ and $v_i = y_i - \bar{y}$.</p>
+          <p>Assuming both variables are non-constant ($S_{xx} = \|\mathbf{u}\|^2 &gt; 0$ and $S_{yy} = \|\mathbf{v}\|^2 &gt; 0$), Cauchy–Schwarz yields:</p>
+          <div class="p-2 bg-slate-900 rounded font-mono text-center text-sky-300 overflow-x-auto">
+            $$ |S_{xy}| = |\mathbf{u}\cdot\mathbf{v}| \le \|\mathbf{u}\|\|\mathbf{v}\| = \sqrt{S_{xx}S_{yy}} $$
+          </div>
+          <p>Dividing by $\sqrt{S_{xx}S_{yy}} &gt; 0$ normalizes Pearson's correlation strictly to $[-1, 1]$:</p>
+          <div class="p-2 bg-slate-900 rounded font-mono text-center text-emerald-300 overflow-x-auto">
+            $$ |r| = \frac{|S_{xy}|}{\sqrt{S_{xx}S_{yy}}} \le 1 \iff -1 \le r \le 1 $$
+          </div>
+          <p><strong class="text-white">Exact Collinearity:</strong> $|r| = 1 \iff \mathbf{v} = c\mathbf{u}$ ($c \ne 0$), i.e., $y_i - \bar{y} = c(x_i - \bar{x})$ ($r = +1$ if $c &gt; 0$, $r = -1$ if $c &lt; 0$).</p>
+          <p class="text-[11px] text-slate-400">
+            <strong>Probabilistic ($L^2$) Form:</strong> Replacing dot product by $\mathbb{E}[(X-\mu_X)(Y-\mu_Y)]$ gives $|\operatorname{Cov}(X,Y)| \le \sigma_X\sigma_Y$, hence $|\rho_{X,Y}| \le 1$ whenever $0 &lt; \sigma_X, \sigma_Y &lt; \infty$.
+          </p>
+        </div>
+
+        <!-- Proof of Hölder's Inequality -->
+        <div class="p-5 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
+          <h3 class="font-bold text-purple-400 text-sm border-b border-slate-800 pb-2">3. Generalization: Hölder's Inequality</h3>
+          <p>Let $p, q \in (1, \infty)$ satisfy $\frac{1}{p} + \frac{1}{q} = 1$ (conjugate exponents). Then:</p>
+          <div class="p-2 bg-slate-900 rounded font-mono text-center text-purple-300 overflow-x-auto">
+            $$ \sum_{i=1}^n |x_i y_i| \le \|\mathbf{x}\|_p \|\mathbf{y}\|_q = \left(\sum |x_i|^p\right)^{\!1/p}\!\left(\sum |y_i|^q\right)^{\!1/q} $$
+          </div>
+          <p><strong class="text-white">Lemma (Young's Inequality):</strong> For $a, b \ge 0$, $ab \le \frac{a^p}{p} + \frac{b^q}{q}$ (trivial if $a$ or $b=0$; otherwise by concavity of $\ln$: $\ln(\frac{a^p}{p}+\frac{b^q}{q}) \ge \frac{1}{p}\ln a^p + \frac{1}{q}\ln b^q = \ln(ab)$, with equality iff $a^p = b^q$).</p>
+          <p><strong class="text-white">Proof:</strong> Assume $\|\mathbf{x}\|_p, \|\mathbf{y}\|_q &gt; 0$. Set $a_i = \frac{|x_i|}{\|\mathbf{x}\|_p}$, $b_i = \frac{|y_i|}{\|\mathbf{y}\|_q}$, apply Young's inequality, and sum over $i = 1, \dots, n$:</p>
+          <div class="p-2 bg-slate-900 rounded font-mono text-center text-slate-200 overflow-x-auto">
+            $$ \frac{\sum |x_i y_i|}{\|\mathbf{x}\|_p\|\mathbf{y}\|_q} \le \frac{1}{p}\sum \frac{|x_i|^p}{\|\mathbf{x}\|_p^p} + \frac{1}{q}\sum \frac{|y_i|^q}{\|\mathbf{y}\|_q^q} = \frac{1}{p} + \frac{1}{q} = 1 $$
+          </div>
+          <p class="text-[11px] text-slate-400">
+            Setting <strong>$p = q = 2$</strong> (with $|\sum x_i y_i| \le \sum |x_i y_i|$) recovers Cauchy–Schwarz. Equality holds iff $|x_i|^p / \|\mathbf{x}\|_p^p = |y_i|^q / \|\mathbf{y}\|_q^q$ for all $i$. (Endpoint case: $p=1, q=\infty$ gives $\sum |x_i y_i| \le \|\mathbf{x}\|_1 \|\mathbf{y}\|_\infty$.) $\blacksquare$
+          </p>
+        </div>
+      </div>
+
+      <!-- Interactive Cauchy-Schwarz & Hölder Verifier -->
+      <div class="bg-slate-950 p-5 rounded-xl border border-slate-800 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+          <div>
+            <h3 class="text-sm font-bold text-white">Interactive Verifier: $q(t) = \|\mathbf{x} + t\mathbf{y}\|^2 \ge 0$ &amp; Hölder Exponent Explorer</h3>
+            <p class="text-[11px] text-slate-400">Edit vectors $\mathbf{x}, \mathbf{y}$ or test exact equality conditions for Cauchy–Schwarz ($p=q=2$) and Hölder ($p, q$ conjugate).</p>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button onclick="setCSPreset('random')" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-mono text-slate-200 rounded-lg transition">↻ Random</button>
+            <button onclick="setCSPreset('collinear')" class="px-2.5 py-1.5 bg-emerald-600/20 hover:bg-emerald-600/40 border border-emerald-500/40 text-[11px] font-mono text-emerald-300 rounded-lg transition">Force Collinear (CS Eq.)</button>
+            <button onclick="setCSPreset('holderEq')" class="px-2.5 py-1.5 bg-purple-600/20 hover:bg-purple-600/40 border border-purple-500/40 text-[11px] font-mono text-purple-300 rounded-lg transition">Force Hölder Eq.</button>
+            <button onclick="setPValue(2.0)" class="px-2.5 py-1.5 bg-eth-blue/20 hover:bg-eth-blue/40 border border-eth-blue/40 text-[11px] font-mono text-eth-blue rounded-lg transition">Set p = q = 2</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <!-- Controls & Numerical Readout -->
+          <div class="lg:col-span-4 space-y-3">
+            <div>
+              <label class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold block mb-1">Vector x (comma-separated)</label>
+              <input id="csVecX" type="text" value="1, -2, 3, 0.5, -1" oninput="updateCSVerifier()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs font-mono text-slate-200 focus:outline-none focus:border-eth-blue">
+            </div>
+            <div>
+              <label class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold block mb-1">Vector y (comma-separated)</label>
+              <input id="csVecY" type="text" value="2, 1.5, -1, 3, -0.5" oninput="updateCSVerifier()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs font-mono text-slate-200 focus:outline-none focus:border-eth-blue">
+            </div>
+            <div id="csInputErr" class="hidden text-[11px] font-mono text-rose-400"></div>
+
+            <div class="p-3 bg-slate-900 rounded-lg border border-slate-800 space-y-2">
+              <div class="flex justify-between text-xs font-mono">
+                <span class="text-slate-400">Hölder p: <strong id="csPDisp" class="text-purple-300">2.00</strong></span>
+                <span class="text-slate-400">Conjugate q: <strong id="csQDisp" class="text-amber-300">2.00</strong></span>
+              </div>
+              <input type="range" id="csPSlider" min="1.15" max="8.0" step="0.05" value="2.0" oninput="updateCSVerifier()" class="w-full h-2 bg-slate-800 rounded appearance-none cursor-pointer accent-purple-500">
+              <div class="text-[10px] font-mono text-slate-500">Check: 1/p + 1/q = <span id="csPQSum">1.0000</span></div>
+            </div>
+
+            <div class="p-3 bg-slate-900 rounded-lg border border-slate-800 font-mono text-[11px] space-y-1.5">
+              <div class="flex justify-between"><span>|x · y|:</span><span id="csDotAbs" class="text-sky-400 font-bold">—</span></div>
+              <div class="flex justify-between"><span>∑ |x<sub>i</sub> y<sub>i</sub>|:</span><span id="csAbsSum" class="text-emerald-400 font-bold">—</span></div>
+              <div class="flex justify-between"><span>‖x‖<sub>2</sub> ‖y‖<sub>2</sub> (CS RHS):</span><span id="csRHS2" class="text-amber-300 font-bold">—</span></div>
+              <div class="flex justify-between"><span>‖x‖<sub>p</sub> ‖y‖<sub>q</sub> (Hölder RHS):</span><span id="csRHSpq" class="text-purple-300 font-bold">—</span></div>
+              <div class="flex justify-between border-t border-slate-800 pt-1.5"><span>Normalized |x·y| / (‖x‖₂‖y‖₂):</span><span id="csCos" class="text-white font-bold">—</span></div>
+              <div class="flex justify-between"><span>Quadratic Discriminant Δ:</span><span id="csDisc" class="text-rose-300 font-bold">—</span></div>
+            </div>
+          </div>
+
+          <!-- Dual Charts: q(t) parabola + Inequality Bars -->
+          <div class="lg:col-span-8 grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="bg-slate-900/70 p-3.5 rounded-xl border border-slate-800">
+              <h4 class="text-[11px] uppercase tracking-wider text-emerald-400 font-semibold mb-2">Nonnegative Quadratic q(t) = ‖x + t·y‖²</h4>
+              <div class="relative h-56 w-full"><canvas id="csQuadChart"></canvas></div>
+              <p class="text-[10px] text-slate-400 mt-1.5">Curve stays $\ge 0$ ($\Delta \le 0$); touches $t$-axis at $t^*$ iff $\mathbf{x}, \mathbf{y}$ are collinear.</p>
+            </div>
+            <div class="bg-slate-900/70 p-3.5 rounded-xl border border-slate-800">
+              <h4 class="text-[11px] uppercase tracking-wider text-purple-400 font-semibold mb-2">Inequality Chain Comparison</h4>
+              <div class="relative h-56 w-full"><canvas id="csBarChart"></canvas></div>
+              <p class="text-[10px] text-slate-400 mt-1.5">Verifies $|\mathbf{x}\cdot\mathbf{y}| \le \sum |x_i y_i| \le \|\mathbf{x}\|_p \|\mathbf{y}\|_q$ live for any conjugate $(p, q)$.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    /* ==========================================================================
+       0. HELPERS & CHART DEFAULTS
+       ========================================================================== */
+    function renderMathIn(el) {
+      if (window.renderMathInElement && el) {
+        renderMathInElement(el, {
+          delimiters: [
+            { left: '$$', right: '$$', display: true },
+            { left: '$', right: '$', display: false }
+          ]
+        });
+      }
+    }
+
+    Chart.defaults.color = '#94a3b8';
+    Chart.defaults.font.family = 'Inter';
+
+    let charts = {
+      poisPaths: null, poisInter: null, poisArrival: null, poisCount: null, poisUnif: null,
+      quadScatter: null, quadResiduals: null, quadAnova: null,
+      csQuad: null, csBar: null
+    };
+
+    function destroyChart(key) {
+      if (charts[key]) {
+        charts[key].destroy();
+        charts[key] = null;
+      }
+    }
+
+    /* ==========================================================================
+       1. EXERCISE 1 — POISSON PROCESS SIMULATOR
+       ========================================================================== */
+    const logFactCache = [0];
+    function logFact(n) {
+      for (let i = logFactCache.length; i <= n; i++) {
+        logFactCache.push(logFactCache[i - 1] + Math.log(i));
+      }
+      return logFactCache[n];
+    }
+
+    function expPdf(t, lam) { return t < 0 ? 0 : lam * Math.exp(-lam * t); }
+    function expCdf(t, lam) { return t <= 0 ? 0 : 1 - Math.exp(-lam * t); }
+
+    function erlangPdf(t, k, lam) {
+      if (t < 0) return 0;
+      if (t === 0) return k === 1 ? lam : 0;
+      return Math.exp(k * Math.log(lam) + (k - 1) * Math.log(t) - lam * t - logFact(k - 1));
+    }
+
+    function erlangCdf(t, k, lam) {
+      if (t <= 0) return 0;
+      const x = lam * t;
+      let sum = 0;
+      for (let j = 0; j < k; j++) {
+        sum += Math.exp(j * Math.log(x) - x - logFact(j));
+      }
+      return Math.min(1, Math.max(0, 1 - sum));
+    }
+
+    function poissonPmf(n, mu) {
+      if (n < 0) return 0;
+      return Math.exp(n * Math.log(mu) - mu - logFact(n));
+    }
+
+    function sampleExp(lam) {
+      let u = Math.random();
+      while (u <= 0) u = Math.random();
+      return -Math.log(u) / lam;
+    }
+
+    function arrStats(arr) {
+      const n = arr.length;
+      if (n === 0) return { mean: 0, variance: 0 };
+      let mean = 0, M = 0;
+      for (let i = 0; i < n; i++) {
+        const d = arr[i] - mean;
+        mean += d / (i + 1);
+        M += d * (arr[i] - mean);
+      }
+      return { mean, variance: n > 1 ? M / (n - 1) : 0 };
+    }
+
+    function ksStatistic(samples, cdfFn) {
+      const sorted = samples.slice().sort((a, b) => a - b);
+      const n = sorted.length;
+      if (n === 0) return { D: NaN, crit: NaN, sorted: [] };
+      let D = 0;
+      for (let i = 0; i < n; i++) {
+        const f = cdfFn(sorted[i]);
+        const dPlus = (i + 1) / n - f;
+        const dMinus = f - i / n;
+        if (dPlus > D) D = dPlus;
+        if (dMinus > D) D = dMinus;
+      }
+      return { D, crit: 1.36 / Math.sqrt(n), sorted };
+    }
+
+    function buildDensityHist(samples, binsCount, maxOverride) {
+      const min = 0;
+      if (samples.length === 0) {
+        const max = maxOverride !== undefined ? maxOverride : 1;
+        const step = max / binsCount;
+        const centers = Array.from({ length: binsCount }, (_, i) => (i + 0.5) * step);
+        return { centers, labels: centers.map(x => x.toFixed(2)), density: new Array(binsCount).fill(0), step, max };
+      }
+      const sorted = samples.slice().sort((a, b) => a - b);
+      const q995 = sorted[Math.min(sorted.length - 1, Math.floor(0.995 * sorted.length))];
+      const max = maxOverride !== undefined ? maxOverride : Math.max(q995 * 1.05, 1e-3);
+      const step = (max - min) / binsCount;
+      const counts = new Array(binsCount).fill(0);
+      for (const v of samples) {
+        if (v >= min && v < max) {
+          counts[Math.min(binsCount - 1, Math.floor((v - min) / step))]++;
+        }
+      }
+      const density = counts.map(c => c / (samples.length * step));
+      const centers = Array.from({ length: binsCount }, (_, i) => min + (i + 0.5) * step);
+      return { centers, labels: centers.map(x => x.toFixed(2)), density, step, max };
+    }
+
+    function buildEcdfCurve(sorted, cdfFn, maxVal, gridN = 80) {
+      const labels = [];
+      const emp = [];
+      const theo = [];
+      const n = sorted.length;
+      let ptr = 0;
+      for (let i = 0; i <= gridN; i++) {
+        const t = (i / gridN) * maxVal;
+        while (ptr < n && sorted[ptr] <= t) ptr++;
+        labels.push(t.toFixed(2));
+        emp.push(n > 0 ? ptr / n : 0);
+        theo.push(cdfFn(t));
+      }
+      return { labels, emp, theo };
+    }
+
+    function fmtPctDiff(emp, theo) {
+      if (!Number.isFinite(emp) || !Number.isFinite(theo) || theo === 0) return '—';
+      const pct = ((emp - theo) / theo) * 100;
+      const sign = pct >= 0 ? '+' : '−';
+      return `${sign}${Math.abs(pct).toFixed(2)}%`;
+    }
+
+    let poisViewMode = 'pdf';
+    let lastPoisData = null;
+    let poisRunCounter = 0;
+
+    function setPoissonView(mode) {
+      poisViewMode = mode;
+      document.getElementById('poisViewPdf').className = mode === 'pdf'
+        ? 'px-3 py-1.5 rounded-lg bg-eth-blue text-white transition'
+        : 'px-3 py-1.5 rounded-lg text-slate-300 hover:text-white transition';
+      document.getElementById('poisViewCdf').className = mode === 'cdf'
+        ? 'px-3 py-1.5 rounded-lg bg-eth-blue text-white transition'
+        : 'px-3 py-1.5 rounded-lg text-slate-300 hover:text-white transition';
+      if (lastPoisData) renderPoissonDistCharts(lastPoisData);
+    }
+
+    function runPoissonSimulation() {
+      poisRunCounter++;
+      const lam = parseFloat(document.getElementById('poisLam').value);
+      const T = parseFloat(document.getElementById('poisT').value);
+      const k = parseInt(document.getElementById('poisK').value);
+      const M = parseInt(document.getElementById('poisM').value);
+
+      document.getElementById('poisLamDisp').textContent = lam.toFixed(1);
+      document.getElementById('poisTDisp').textContent = T.toFixed(1);
+      document.getElementById('poisKDisp').textContent = k;
+      document.getElementById('poisMDisp').textContent = M;
+
+      const theoTMean = 1 / lam;
+      const theoTVar = 1 / (lam * lam);
+      const theoSkMean = k / lam;
+      const theoSkVar = k / (lam * lam);
+      const mu = lam * T;
+
+      document.getElementById('theoTSummary').textContent = `${theoTMean.toFixed(3)}, ${theoTVar.toFixed(3)}`;
+      document.getElementById('theoSkSummary').textContent = `${theoSkMean.toFixed(3)}, ${theoSkVar.toFixed(3)}`;
+      document.getElementById('theoNSummary').textContent = `${mu.toFixed(2)}`;
+
+      const kMin = Math.max(k, 5); // Uncensored i.i.d. interarrivals per run
+      const interSamples = [];
+      const skSamples = [];
+      const nCounts = [];
+      const pooledInT = [];
+      const samplePaths = [];
+
+      for (let m = 0; m < M; m++) {
+        let s = 0;
+        let countInT = 0;
+        const pathPts = m < 12 ? [{ x: 0, y: 0 }] : null;
+        let j = 0;
+        while (j < kMin || s <= T) {
+          const dt = sampleExp(lam);
+          s += dt;
+          j++;
+          if (j <= kMin) interSamples.push(dt);
+          if (j === k) skSamples.push(s);
+          if (s <= T) {
+            countInT++;
+            pooledInT.push(s);
+            if (pathPts) pathPts.push({ x: s, y: countInT });
+          }
+        }
+        if (pathPts) {
+          pathPts.push({ x: T, y: countInT });
+          samplePaths.push(pathPts);
+        }
+        nCounts.push(countInT);
+      }
+
+      const stT = arrStats(interSamples);
+      const stSk = arrStats(skSamples);
+      const stN = arrStats(nCounts);
+      const stUnif = arrStats(pooledInT);
+
+      const ksT = ksStatistic(interSamples, t => expCdf(t, lam));
+      const ksSk = ksStatistic(skSamples, t => erlangCdf(t, k, lam));
+      const ksUnif = pooledInT.length > 0
+        ? ksStatistic(pooledInT, t => Math.min(1, Math.max(0, t / T)))
+        : { D: NaN, crit: NaN, sorted: [] };
+
+      // Poisson N(T) PMF comparison (shared between chart, table, and commentary)
+      const nMin = Math.max(0, Math.min(Math.min(...nCounts), Math.floor(mu - 3.5 * Math.sqrt(mu))));
+      const nMax = Math.max(Math.max(...nCounts), Math.ceil(mu + 3.5 * Math.sqrt(mu)));
+      const freqMap = new Map();
+      nCounts.forEach(c => freqMap.set(c, (freqMap.get(c) || 0) + 1));
+      const nLabels = [];
+      const empPmf = [];
+      const theoPmf = [];
+      let maxPmfDiff = 0;
+      for (let v = nMin; v <= nMax; v++) {
+        nLabels.push(String(v));
+        const ep = (freqMap.get(v) || 0) / M;
+        const tp = poissonPmf(v, mu);
+        empPmf.push(ep);
+        theoPmf.push(tp);
+        const diff = Math.abs(ep - tp);
+        if (diff > maxPmfDiff) maxPmfDiff = diff;
+      }
+
+      // Update KPI cards
+      document.getElementById('kpiTMean').textContent = `${stT.mean.toFixed(4)} (μ=${theoTMean.toFixed(4)})`;
+      document.getElementById('kpiTStats').textContent = `Var=${stT.variance.toFixed(4)} (σ²=${theoTVar.toFixed(4)})`;
+      document.getElementById('kpiSkTitle').innerHTML = `${k}-th Arrival S<sub>${k}</sub> — Emp. vs Erlang(${k}, λ)`;
+      document.getElementById('kpiSkMean').textContent = `${stSk.mean.toFixed(4)} (μ=${theoSkMean.toFixed(4)})`;
+      document.getElementById('kpiSkStats').textContent = `Var=${stSk.variance.toFixed(4)} (σ²=${theoSkVar.toFixed(4)})`;
+      document.getElementById('kpiNMean').textContent = `${stN.mean.toFixed(3)} (λT=${mu.toFixed(2)})`;
+      document.getElementById('kpiNStats').textContent = `Var=${stN.variance.toFixed(3)} (theo=${mu.toFixed(2)})`;
+      document.getElementById('kpiKS').textContent = `T: ${ksT.D.toFixed(4)} | S${k}: ${ksSk.D.toFixed(4)}`;
+      document.getElementById('kpiKSCrit').textContent = `α=0.05 crit → T: ${ksT.crit.toFixed(4)}, S${k}: ${ksSk.crit.toFixed(4)}`;
+
+      // Update Goodness-of-Fit table (no KS critical threshold on Pooled Arrivals)
+      const tbody = document.getElementById('poisTableBody');
+      const unifKsCell = Number.isFinite(ksUnif.D)
+        ? `${ksUnif.D.toFixed(4)} <span class="text-slate-400">(descriptive only)</span>`
+        : `<span class="text-slate-400">N/A (no arrivals)</span>`;
+      tbody.innerHTML = `
+        <tr class="hover:bg-slate-900/50 transition">
+          <td class="py-2 px-4 font-bold text-white">Interarrival T<sub>j</sub></td>
+          <td class="py-2 px-4 text-sky-300">Exp(${lam.toFixed(1)})</td>
+          <td class="py-2 px-4 text-emerald-400 font-bold">${stT.mean.toFixed(4)}</td>
+          <td class="py-2 px-4 text-emerald-300">${theoTMean.toFixed(4)}</td>
+          <td class="py-2 px-4 text-rose-400">${stT.variance.toFixed(4)}</td>
+          <td class="py-2 px-4 text-rose-300">${theoTVar.toFixed(4)}</td>
+          <td class="py-2 px-4 text-amber-300">${ksT.D.toFixed(4)} (crit ${ksT.crit.toFixed(4)}) ${ksT.D < ksT.crit ? '✔' : '⚠'}</td>
+        </tr>
+        <tr class="hover:bg-slate-900/50 transition">
+          <td class="py-2 px-4 font-bold text-white">k-th Arrival S<sub>${k}</sub></td>
+          <td class="py-2 px-4 text-sky-300">Erlang(${k}, ${lam.toFixed(1)})</td>
+          <td class="py-2 px-4 text-emerald-400 font-bold">${stSk.mean.toFixed(4)}</td>
+          <td class="py-2 px-4 text-emerald-300">${theoSkMean.toFixed(4)}</td>
+          <td class="py-2 px-4 text-rose-400">${stSk.variance.toFixed(4)}</td>
+          <td class="py-2 px-4 text-rose-300">${theoSkVar.toFixed(4)}</td>
+          <td class="py-2 px-4 text-amber-300">${ksSk.D.toFixed(4)} (crit ${ksSk.crit.toFixed(4)}) ${ksSk.D < ksSk.crit ? '✔' : '⚠'}</td>
+        </tr>
+        <tr class="hover:bg-slate-900/50 transition">
+          <td class="py-2 px-4 font-bold text-white">Event Count N(${T.toFixed(1)})</td>
+          <td class="py-2 px-4 text-sky-300">Poisson(${mu.toFixed(2)})</td>
+          <td class="py-2 px-4 text-emerald-400 font-bold">${stN.mean.toFixed(4)}</td>
+          <td class="py-2 px-4 text-emerald-300">${mu.toFixed(4)}</td>
+          <td class="py-2 px-4 text-rose-400">${stN.variance.toFixed(4)}</td>
+          <td class="py-2 px-4 text-rose-300">${mu.toFixed(4)}</td>
+          <td class="py-2 px-4 text-slate-300">Discrete PMF (max |Δp| = ${maxPmfDiff.toFixed(4)})</td>
+        </tr>
+        <tr class="hover:bg-slate-900/50 transition">
+          <td class="py-2 px-4 font-bold text-white">Pooled Arrivals in [0, T]</td>
+          <td class="py-2 px-4 text-sky-300">Uniform(0, ${T.toFixed(1)})</td>
+          <td class="py-2 px-4 text-emerald-400 font-bold">${pooledInT.length > 0 ? stUnif.mean.toFixed(4) : '—'}</td>
+          <td class="py-2 px-4 text-emerald-300">${(T / 2).toFixed(4)}</td>
+          <td class="py-2 px-4 text-rose-400">${pooledInT.length > 0 ? stUnif.variance.toFixed(4) : '—'}</td>
+          <td class="py-2 px-4 text-rose-300">${((T * T) / 12).toFixed(4)}</td>
+          <td class="py-2 px-4 text-slate-300">${unifKsCell}</td>
+        </tr>
+      `;
+
+      // Update live textual commentary & distribution comparison conclusion
+      const nT = interSamples.length;
+      const seT = Math.sqrt(theoTVar / nT);
+      const seSk = Math.sqrt(theoSkVar / M);
+      const seN = Math.sqrt(mu / M);
+      const relSeMeanT = (1 / Math.sqrt(nT)) * 100;
+      const relSeVarT = Math.sqrt((8 * nT - 6) / (nT * (nT - 1))) * 100;
+      const dispIndex = stN.mean > 0 ? stN.variance / stN.mean : NaN;
+      const passT = ksT.D < ksT.crit;
+      const passSk = ksSk.D < ksSk.crit;
+      const skMode = k === 1 ? '0 (monotonically decreasing, identical to Exp(λ))' : `${((k - 1) / lam).toFixed(3)} (right-skewed unimodal peak that grows more symmetric as k increases)`;
+      const passStatusBadge = (passT && passSk)
+        ? `<span class="text-emerald-400 font-semibold">Consistent with theory (both fixed-sample KS tests pass at α = 0.05)</span>`
+        : `<span class="text-amber-300 font-semibold">One or both fixed-sample KS stats crossed α = 0.05 (expected in ~5% of random runs per test)</span>`;
+
+      document.getElementById('poisRunMeta').textContent = `Run #${poisRunCounter} · λ = ${lam.toFixed(1)}, T = ${T.toFixed(1)}, k = ${k}, M = ${M}`;
+      document.getElementById('poisConclusionBody').innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="p-3.5 rounded-lg bg-slate-900/75 border border-slate-800 space-y-2">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">What the Current Run Shows (${passStatusBadge})</div>
+            <ul class="list-disc list-inside space-y-1.5 text-[11px] text-slate-300">
+              <li>
+                <strong class="text-white">Interarrival times T<sub>j</sub> vs. Exp(${lam.toFixed(1)}):</strong>
+                Empirical mean <strong>${stT.mean.toFixed(4)}</strong> vs. theoretical ${theoTMean.toFixed(4)} (${fmtPctDiff(stT.mean, theoTMean)}, SE ≈ ${seT.toFixed(4)}) and variance <strong>${stT.variance.toFixed(4)}</strong> vs. ${theoTVar.toFixed(4)} (${fmtPctDiff(stT.variance, theoTVar)}). The histogram shows the expected right-skewed exponential decay from t = 0; KS distance <strong>D = ${ksT.D.toFixed(4)}</strong> is ${passT ? 'below' : 'at/above'} the α = 0.05 critical value (${ksT.crit.toFixed(4)} across ${nT} i.i.d. draws).
+              </li>
+              <li>
+                <strong class="text-white">${k}-th arrival time S<sub>${k}</sub> vs. Erlang(${k}, ${lam.toFixed(1)}):</strong>
+                Empirical mean <strong>${stSk.mean.toFixed(4)}</strong> vs. theoretical ${theoSkMean.toFixed(4)} (${fmtPctDiff(stSk.mean, theoSkMean)}, SE ≈ ${seSk.toFixed(4)}) and variance <strong>${stSk.variance.toFixed(4)}</strong> vs. ${theoSkVar.toFixed(4)} (${fmtPctDiff(stSk.variance, theoSkVar)}). Theoretical mode sits at ${skMode}; KS distance <strong>D = ${ksSk.D.toFixed(4)}</strong> is ${passSk ? 'below' : 'at/above'} the α = 0.05 cutoff (${ksSk.crit.toFixed(4)} across M = ${M} runs).
+              </li>
+              <li>
+                <strong class="text-white">Event count N(${T.toFixed(1)}) vs. Poisson(${mu.toFixed(2)}):</strong>
+                Empirical mean <strong>${stN.mean.toFixed(3)}</strong> (SE ≈ ${seN.toFixed(3)}) and variance <strong>${stN.variance.toFixed(3)}</strong> both track λT = ${mu.toFixed(2)}, yielding an empirical dispersion index s²/x̄ = <strong>${Number.isFinite(dispIndex) ? dispIndex.toFixed(3) : '—'}</strong> (theoretical equidispersion = 1.000) and maximum PMF discrepancy max |p̂<sub>n</sub> − p<sub>n</sub>| = <strong>${maxPmfDiff.toFixed(4)}</strong>.
+              </li>
+              <li>
+                <strong class="text-white">Pooled arrivals in [0, ${T.toFixed(1)}] (descriptive check):</strong>
+                Across ${pooledInT.length} total arrivals, empirical mean <strong>${pooledInT.length > 0 ? stUnif.mean.toFixed(4) : '—'}</strong> (vs. T/2 = ${(T / 2).toFixed(4)}) and variance <strong>${pooledInT.length > 0 ? stUnif.variance.toFixed(4) : '—'}</strong> (vs. T²/12 = ${((T * T) / 12).toFixed(4)}) produce a roughly flat density near 1/T = ${(1 / T).toFixed(3)}, with descriptive gap <strong>D = ${Number.isFinite(ksUnif.D) ? ksUnif.D.toFixed(4) : '—'}</strong> (no formal KS critical threshold applied).
+              </li>
+            </ul>
+          </div>
+
+          <div class="p-3.5 rounded-lg bg-slate-900/75 border border-slate-800 space-y-2">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-amber-400">Why Empirical Results Differ Slightly from Theory</div>
+            <ul class="list-disc list-inside space-y-1.5 text-[11px] text-slate-300">
+              <li>
+                <strong class="text-white">Finite-sample Monte Carlo error:</strong> Because only M = ${M} independent trajectories are simulated, empirical averages fluctuate around the exact means by random sampling errors of order O(1/√n) — typically within roughly ±2 SE on ~95% of runs.
+              </li>
+              <li>
+                <strong class="text-white">Higher variance sensitivity:</strong> Sample variances depend on fourth moments, so they fluctuate more widely than sample means. For the skewed Exp(λ) law (excess kurtosis = 6), the relative SE of s<sub>T</sub>² (≈ <strong>${relSeVarT.toFixed(2)}%</strong>) is roughly 2.83× larger than that of T̄ (≈ <strong>${relSeMeanT.toFixed(2)}%</strong>).
+              </li>
+              <li>
+                <strong class="text-white">Unbounded tails &amp; rare extremes:</strong> Occasional large exponential draws shift sample variances and KS maximum gaps slightly on individual runs. Notice that even when the model is exact, an α = 0.05 KS test exceeds its critical threshold in about 5% of runs purely by chance.
+              </li>
+              <li>
+                <strong class="text-white">Histogram binning &amp; convergence:</strong> Density bars group continuous draws into finite bins (introducing mild discretization differences; switch to <em>CDF (KS Fit)</em> to inspect without binning). Increasing M shrinks these discrepancies toward zero by the Law of Large Numbers and the Glivenko–Cantelli theorem.
+              </li>
+            </ul>
+          </div>
+        </div>
+      `;
+
+      // Render Sample Paths Chart
+      destroyChart('poisPaths');
+      const pathDatasets = samplePaths.map((pts, idx) => ({
+        label: `Path ${idx + 1}`,
+        data: pts,
+        borderColor: `hsla(${210 + idx * 11}, 75%, 65%, 0.55)`,
+        borderWidth: 1.5,
+        pointRadius: 0,
+        stepped: 'after',
+        fill: false
+      }));
+      pathDatasets.push({
+        label: `E[N(t)] = ${lam.toFixed(1)}t`,
+        data: [{ x: 0, y: 0 }, { x: T, y: mu }],
+        borderColor: '#22c55e',
+        borderWidth: 2.5,
+        borderDash: [7, 4],
+        pointRadius: 0,
+        fill: false
+      });
+
+      charts.poisPaths = new Chart(document.getElementById('poisPathsChart').getContext('2d'), {
+        type: 'line',
+        data: { datasets: pathDatasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          plugins: {
+            legend: { labels: { filter: item => item.text.startsWith('E[N'), color: '#86efac', font: { size: 10 } } },
+            tooltip: { enabled: false }
+          },
+          scales: {
+            x: { type: 'linear', min: 0, max: T, title: { display: true, text: 'Time t' }, grid: { color: '#1e293b' } },
+            y: { beginAtZero: true, title: { display: true, text: 'Count N(t)' }, grid: { color: '#1e293b' } }
+          }
+        }
+      });
+
+      lastPoisData = { lam, T, k, M, interSamples, skSamples, nCounts, pooledInT, ksT, ksSk, ksUnif, nLabels, empPmf, theoPmf };
+      renderPoissonDistCharts(lastPoisData);
+    }
+
+    function renderPoissonDistCharts(d) {
+      const { lam, T, k, M, interSamples, skSamples, pooledInT, ksT, ksSk, ksUnif, nLabels, empPmf, theoPmf } = d;
+      const isPdf = poisViewMode === 'pdf';
+
+      document.getElementById('badgeTCount').textContent = `${interSamples.length} i.i.d. draws`;
+      document.getElementById('badgeSkCount').textContent = `${skSamples.length} uncensored runs`;
+      document.getElementById('badgeNCount').textContent = `M = ${M} runs`;
+      document.getElementById('badgeUnifCount').textContent = `${pooledInT.length} arrivals (descriptive)`;
+
+      document.getElementById('titleTChart').innerHTML = isPdf
+        ? `Interarrival Times T<sub>j</sub> Density vs. Exp(${lam.toFixed(1)})`
+        : `Interarrival Times T<sub>j</sub> Empirical CDF vs. Exp(${lam.toFixed(1)})`;
+      document.getElementById('titleSkChart').innerHTML = isPdf
+        ? `${k}-th Arrival S<sub>${k}</sub> Density vs. Erlang(${k}, ${lam.toFixed(1)})`
+        : `${k}-th Arrival S<sub>${k}</sub> Empirical CDF vs. Erlang(${k}, ${lam.toFixed(1)})`;
+
+      // 1. Interarrival Chart
+      destroyChart('poisInter');
+      if (isPdf) {
+        const hist = buildDensityHist(interSamples, 26);
+        const pdfVals = hist.centers.map(t => expPdf(t, lam));
+        charts.poisInter = new Chart(document.getElementById('poisInterChart').getContext('2d'), {
+          data: {
+            labels: hist.labels,
+            datasets: [
+              { type: 'bar', label: 'Empirical Density', data: hist.density, backgroundColor: 'rgba(34, 197, 94, 0.5)', borderColor: '#22c55e', borderWidth: 1, borderRadius: 2 },
+              { type: 'line', label: `Exp(${lam.toFixed(1)}) PDF`, data: pdfVals, borderColor: '#f59e0b', borderWidth: 2.2, pointRadius: 0, tension: 0.25 }
+            ]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false, animation: false,
+            plugins: { legend: { labels: { color: '#cbd5e1', font: { size: 10 } } } },
+            scales: {
+              x: { ticks: { maxTicksLimit: 8, font: { size: 9 } }, title: { display: true, text: 'Interarrival time t' }, grid: { display: false } },
+              y: { beginAtZero: true, title: { display: true, text: 'Density' }, grid: { color: '#1e293b' } }
+            }
+          }
+        });
+      } else {
+        const maxT = Math.max(5 / lam, ksT.sorted[Math.floor(0.99 * ksT.sorted.length)]);
+        const c = buildEcdfCurve(ksT.sorted, t => expCdf(t, lam), maxT);
+        charts.poisInter = new Chart(document.getElementById('poisInterChart').getContext('2d'), {
+          type: 'line',
+          data: {
+            labels: c.labels,
+            datasets: [
+              { label: 'Empirical CDF F̂(t)', data: c.emp, borderColor: '#22c55e', borderWidth: 2, pointRadius: 0, stepped: true },
+              { label: 'Theoretical Exp CDF', data: c.theo, borderColor: '#f59e0b', borderDash: [5, 4], borderWidth: 2, pointRadius: 0 }
+            ]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false, animation: false,
+            plugins: { legend: { labels: { color: '#cbd5e1', font: { size: 10 } } } },
+            scales: {
+              x: { ticks: { maxTicksLimit: 8, font: { size: 9 } }, title: { display: true, text: 't' }, grid: { color: '#1e293b' } },
+              y: { min: 0, max: 1.02, title: { display: true, text: 'CDF' }, grid: { color: '#1e293b' } }
+            }
+          }
+        });
+      }
+
+      // 2. k-th Arrival S_k Chart
+      destroyChart('poisArrival');
+      if (isPdf) {
+        const hist = buildDensityHist(skSamples, 26);
+        const pdfVals = hist.centers.map(t => erlangPdf(t, k, lam));
+        charts.poisArrival = new Chart(document.getElementById('poisArrivalChart').getContext('2d'), {
+          data: {
+            labels: hist.labels,
+            datasets: [
+              { type: 'bar', label: `Empirical S${k} Density`, data: hist.density, backgroundColor: 'rgba(168, 85, 247, 0.5)', borderColor: '#a855f7', borderWidth: 1, borderRadius: 2 },
+              { type: 'line', label: `Erlang(${k}, ${lam.toFixed(1)}) PDF`, data: pdfVals, borderColor: '#38bdf8', borderWidth: 2.2, pointRadius: 0, tension: 0.25 }
+            ]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false, animation: false,
+            plugins: { legend: { labels: { color: '#cbd5e1', font: { size: 10 } } } },
+            scales: {
+              x: { ticks: { maxTicksLimit: 8, font: { size: 9 } }, title: { display: true, text: `Arrival time S${k}` }, grid: { display: false } },
+              y: { beginAtZero: true, title: { display: true, text: 'Density' }, grid: { color: '#1e293b' } }
+            }
+          }
+        });
+      } else {
+        const maxSk = ksSk.sorted[Math.floor(0.995 * ksSk.sorted.length)] * 1.05;
+        const c = buildEcdfCurve(ksSk.sorted, t => erlangCdf(t, k, lam), maxSk);
+        charts.poisArrival = new Chart(document.getElementById('poisArrivalChart').getContext('2d'), {
+          type: 'line',
+          data: {
+            labels: c.labels,
+            datasets: [
+              { label: `Empirical CDF S${k}`, data: c.emp, borderColor: '#a855f7', borderWidth: 2, pointRadius: 0, stepped: true },
+              { label: `Erlang(${k}, ${lam.toFixed(1)}) CDF`, data: c.theo, borderColor: '#38bdf8', borderDash: [5, 4], borderWidth: 2, pointRadius: 0 }
+            ]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false, animation: false,
+            plugins: { legend: { labels: { color: '#cbd5e1', font: { size: 10 } } } },
+            scales: {
+              x: { ticks: { maxTicksLimit: 8, font: { size: 9 } }, title: { display: true, text: 't' }, grid: { color: '#1e293b' } },
+              y: { min: 0, max: 1.02, title: { display: true, text: 'CDF' }, grid: { color: '#1e293b' } }
+            }
+          }
+        });
+      }
+
+      // 3. Poisson Count N(T) PMF Chart
+      destroyChart('poisCount');
+      const mu = lam * T;
+      charts.poisCount = new Chart(document.getElementById('poisCountChart').getContext('2d'), {
+        data: {
+          labels: nLabels,
+          datasets: [
+            { type: 'bar', label: 'Empirical N(T) PMF', data: empPmf, backgroundColor: 'rgba(56, 189, 248, 0.55)', borderColor: '#38bdf8', borderWidth: 1, borderRadius: 2 },
+            { type: 'line', label: `Poisson(${mu.toFixed(2)}) PMF`, data: theoPmf, borderColor: '#f43f5e', borderWidth: 2, pointRadius: 2.5, tension: 0.2 }
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false, animation: false,
+          plugins: { legend: { labels: { color: '#cbd5e1', font: { size: 10 } } } },
+          scales: {
+            x: { ticks: { maxTicksLimit: 14, font: { size: 9 } }, title: { display: true, text: 'Count k' }, grid: { display: false } },
+            y: { beginAtZero: true, title: { display: true, text: 'Probability' }, grid: { color: '#1e293b' } }
+          }
+        }
+      });
+
+      // 4. Pooled Arrivals in [0, T] vs Uniform(0, T) (Descriptive)
+      destroyChart('poisUnif');
+      if (isPdf) {
+        const hist = buildDensityHist(pooledInT, 20, T);
+        charts.poisUnif = new Chart(document.getElementById('poisUnifChart').getContext('2d'), {
+          data: {
+            labels: hist.labels,
+            datasets: [
+              { type: 'bar', label: 'Pooled Arrivals Density', data: hist.density, backgroundColor: 'rgba(245, 158, 11, 0.5)', borderColor: '#f59e0b', borderWidth: 1, borderRadius: 2 },
+              { type: 'line', label: `Uniform(0, ${T.toFixed(1)}) PDF = ${(1 / T).toFixed(3)}`, data: hist.centers.map(() => 1 / T), borderColor: '#22c55e', borderDash: [6, 4], borderWidth: 2, pointRadius: 0 }
+            ]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false, animation: false,
+            plugins: { legend: { labels: { color: '#cbd5e1', font: { size: 10 } } } },
+            scales: {
+              x: { ticks: { maxTicksLimit: 8, font: { size: 9 } }, title: { display: true, text: 'Arrival time in [0, T]' }, grid: { display: false } },
+              y: { beginAtZero: true, suggestedMax: (1.5 / T), title: { display: true, text: 'Density' }, grid: { color: '#1e293b' } }
+            }
+          }
+        });
+      } else {
+        const c = buildEcdfCurve(ksUnif.sorted, t => Math.min(1, Math.max(0, t / T)), T);
+        charts.poisUnif = new Chart(document.getElementById('poisUnifChart').getContext('2d'), {
+          type: 'line',
+          data: {
+            labels: c.labels,
+            datasets: [
+              { label: 'Empirical Arrival CDF (descriptive)', data: c.emp, borderColor: '#f59e0b', borderWidth: 2, pointRadius: 0, stepped: true },
+              { label: `Uniform(0, ${T.toFixed(1)}) CDF`, data: c.theo, borderColor: '#22c55e', borderDash: [5, 4], borderWidth: 2, pointRadius: 0 }
+            ]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false, animation: false,
+            plugins: { legend: { labels: { color: '#cbd5e1', font: { size: 10 } } } },
+            scales: {
+              x: { ticks: { maxTicksLimit: 8, font: { size: 9 } }, title: { display: true, text: 't ∈ [0, T]' }, grid: { color: '#1e293b' } },
+              y: { min: 0, max: 1.02, title: { display: true, text: 'CDF' }, grid: { color: '#1e293b' } }
+            }
+          }
+        });
+      }
+    }
+
+    /* ==========================================================================
+       2. EXERCISE 2 — PARABOLIC REGRESSION & R² ANALYSIS
+       ========================================================================== */
+    const QUAD_PRESETS = {
+      pureParab: [[-3, 5], [-2, 0], [-1, -3], [0, -4], [1, -3], [2, 0], [3, 5]],
+      noisyQuad: [
+        [1, 18], [2, 9], [3, 19], [4, 12], [5, 29], [6, 26],
+        [7, 46], [8, 49], [9, 73], [10, 81], [11, 114], [12, 126]
+      ],
+      invQuad: [
+        [0, 8], [1, 31], [2, 36], [3, 53], [4, 51], [5, 64],
+        [6, 52], [7, 55], [8, 37], [9, 34], [10, 11], [11, 2]
+      ],
+      // Exact c_hat = 0 on non-collinear data (e = 0.25*(x^3 - 7x) orthogonal to 1, x, x^2)
+      exactC0: [[-3, -4], [-2, 0.5], [-1, 2], [0, 2], [1, 2], [2, 3.5], [3, 8]],
+      linNoise: [
+        [1, 4.2], [2, 6.8], [3, 7.9], [4, 10.6], [5, 11.8], [6, 14.5],
+        [7, 15.9], [8, 18.2], [9, 20.1], [10, 21.8], [11, 24.4], [12, 26.1]
+      ],
+      shiftedYears: [
+        [2020, 10.1], [2021, 14.9], [2022, 24.2], [2023, 37.8], [2024, 56.1], [2025, 78.0], [2026, 104.2]
+      ]
+    };
+
+    let activeQuadPairs = QUAD_PRESETS.noisyQuad.map(p => [...p]);
+
+    function solveLinear3x3(A, b) {
+      const M = A.map((row, i) => [...row, b[i]]);
+      for (let col = 0; col < 3; col++) {
+        let piv = col;
+        for (let r = col + 1; r < 3; r++) {
+          if (Math.abs(M[r][col]) > Math.abs(M[piv][col])) piv = r;
+        }
+        if (Math.abs(M[piv][col]) < 1e-13) return null;
+        if (piv !== col) [M[col], M[piv]] = [M[piv], M[col]];
+        const div = M[col][col];
+        for (let c = col; c < 4; c++) M[col][c] /= div;
+        for (let r = 0; r < 3; r++) {
+          if (r === col) continue;
+          const f = M[r][col];
+          for (let c = col; c < 4; c++) M[r][c] -= f * M[col][c];
+        }
+      }
+      return [M[0][3], M[1][3], M[2][3]];
+    }
+
+    function pearsonR(xs, ys) {
+      const n = xs.length;
+      if (n < 2) return NaN;
+      const mx = xs.reduce((a, b) => a + b, 0) / n;
+      const my = ys.reduce((a, b) => a + b, 0) / n;
+      let sxx = 0, syy = 0, sxy = 0;
+      for (let i = 0; i < n; i++) {
+        const dx = xs[i] - mx, dy = ys[i] - my;
+        sxx += dx * dx; syy += dy * dy; sxy += dx * dy;
+      }
+      if (sxx < 1e-14 || syy < 1e-14) return NaN;
+      return Math.max(-1, Math.min(1, sxy / Math.sqrt(sxx * syy)));
+    }
+
+    function computeQuadFit(pairs) {
+      const n = pairs.length;
+      const xs = pairs.map(p => p[0]);
+      const ys = pairs.map(p => p[1]);
+      const distinctX = new Set(xs.map(x => x.toPrecision(12))).size;
+
+      const xBar = xs.reduce((a, b) => a + b, 0) / n;
+      const yBar = ys.reduce((a, b) => a + b, 0) / n;
+      const Sxx = xs.reduce((a, x) => a + (x - xBar) ** 2, 0);
+      const Syy = ys.reduce((a, y) => a + (y - yBar) ** 2, 0);
+      const Sxy = pairs.reduce((a, [x, y]) => a + (x - xBar) * (y - yBar), 0);
+
+      const validLin = n >= 2 && Sxx > 1e-14;
+      const aLin = validLin ? yBar - (Sxy / Sxx) * xBar : NaN;
+      const bLin = validLin ? Sxy / Sxx : NaN;
+
+      const rXY = (validLin && Syy > 1e-14) ? Math.max(-1, Math.min(1, Sxy / Math.sqrt(Sxx * Syy))) : NaN;
+      const yHatLin = pairs.map(([x]) => validLin ? aLin + bLin * x : yBar);
+      const sseLin = pairs.reduce((a, [, y], i) => a + (y - yHatLin[i]) ** 2, 0);
+      const R2Lin = Syy > 1e-14 ? 1 - sseLin / Syy : NaN;
+      const R2AdjLin = (Syy > 1e-14 && n > 2) ? 1 - (1 - R2Lin) * (n - 1) / (n - 2) : NaN;
+
+      let validQuad = false, aT = NaN, bT = NaN, cT = NaN, a = NaN, b = NaN, c = NaN;
+      const sx = n > 0 ? Math.sqrt(Sxx / n) : 0;
+      if (distinctX >= 3 && sx > 1e-14) {
+        const us = xs.map(x => (x - xBar) / sx);
+        let u1 = 0, u2 = 0, u3 = 0, u4 = 0, uy = 0, u2y = 0, ySum = 0;
+        for (let i = 0; i < n; i++) {
+          const u = us[i], y = ys[i], uu = u * u;
+          u1 += u; u2 += uu; u3 += uu * u; u4 += uu * uu;
+          ySum += y; uy += u * y; u2y += uu * y;
+        }
+        const sol = solveLinear3x3(
+          [[n, u1, u2], [u1, u2, u3], [u2, u3, u4]],
+          [ySum, uy, u2y]
+        );
+        if (sol) {
+          [aT, bT, cT] = sol;
+          c = cT / (sx * sx);
+          b = bT / sx - (2 * cT * xBar) / (sx * sx);
+          a = aT - (bT * xBar) / sx + (cT * xBar * xBar) / (sx * sx);
+          validQuad = true;
+        }
+      }
+
+      const evalQuad = x => {
+        if (!validQuad) return NaN;
+        const u = (x - xBar) / sx;
+        return aT + bT * u + cT * u * u;
+      };
+
+      const yHatQ = xs.map(x => validQuad ? evalQuad(x) : (validLin ? aLin + bLin * x : yBar));
+      const sseQ = ys.reduce((acc, y, i) => acc + (y - yHatQ[i]) ** 2, 0);
+      const ssrQ = yHatQ.reduce((acc, yh) => acc + (yh - yBar) ** 2, 0);
+      const R2Q = (validQuad && Syy > 1e-14) ? Math.max(0, Math.min(1, 1 - sseQ / Syy)) : (Syy > 1e-14 && validLin ? R2Lin : NaN);
+      const R2AdjQ = (validQuad && Syy > 1e-14 && n > 3) ? 1 - (1 - R2Q) * (n - 1) / (n - 3) : NaN;
+      const rYYhat = (validQuad && Syy > 1e-14 && ssrQ > 1e-14) ? pearsonR(ys, yHatQ) : NaN;
+
+      const cIsZero = validQuad && Math.abs(cT) < 1e-10 * Math.max(1, Math.sqrt(Syy / n));
+      let xv = NaN, yv = NaN;
+      if (validQuad && !cIsZero) {
+        const uv = -bT / (2 * cT);
+        xv = xBar + uv * sx;
+        yv = aT + bT * uv + cT * uv * uv;
+      }
+
+      return {
+        n, distinctX, xBar, yBar, sx, Sxx, Syy,
+        validLin, aLin, bLin, rXY, yHatLin, sseLin, R2Lin, R2AdjLin,
+        validQuad, aT, bT, cT, a, b, c, cIsZero, xv, yv,
+        yHatQ, sseQ, ssrQ, R2Q, R2AdjQ, rYYhat, evalQuad,
+        rows: pairs.map(([x, y], i) => ({
+          idx: i + 1, x, y,
+          yL: yHatLin[i], eL: y - yHatLin[i],
+          yQ: yHatQ[i], eQ: y - yHatQ[i]
+        }))
+      };
+    }
+
+    const quadResPlugin = {
+      id: 'quadResidualLines',
+      afterDatasetsDraw(chart) {
+        const cfg = chart.options.plugins.quadResConfig;
+        if (!cfg || !cfg.show) return;
+        const { ctx, chartArea, scales: { x, y } } = chart;
+        if (!chartArea) return;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(chartArea.left, chartArea.top, chartArea.right - chartArea.left, chartArea.bottom - chartArea.top);
+        ctx.clip();
+        ctx.strokeStyle = 'rgba(34, 197, 94, 0.5)';
+        ctx.setLineDash([4, 3]);
+        ctx.lineWidth = 1.2;
+        for (const r of cfg.rows) {
+          if (!Number.isFinite(r.yQ)) continue;
+          const px = x.getPixelForValue(r.x);
+          ctx.beginPath();
+          ctx.moveTo(px, y.getPixelForValue(r.y));
+          ctx.lineTo(px, y.getPixelForValue(r.yQ));
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    };
+
+    function handleQuadPreset() {
+      const key = document.getElementById('quadPresetSelect').value;
+      document.getElementById('quadCustomBox').classList.toggle('hidden', key !== 'custom');
+      if (key === 'custom') {
+        parseQuadCustom();
+      } else {
+        activeQuadPairs = QUAD_PRESETS[key].map(p => [...p]);
+        renderQuadAll();
+      }
+    }
+
+    function loadQuadEdge(type) {
+      const ta = document.getElementById('quadCustomText');
+      if (type === 'twoX') {
+        ta.value = '1, 2\n1, 4\n3, 6\n3, 8';
+      } else {
+        ta.value = '-2, 5\n0, 1\n3, 10';
+      }
+      parseQuadCustom();
+    }
+
+    function parseQuadCustom() {
+      const lines = document.getElementById('quadCustomText').value.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const msg = document.getElementById('quadParseMsg');
+      const pairs = [];
+      let skipped = 0;
+      lines.forEach((line, idx) => {
+        const parts = line.split(/[\s,;]+/).filter(Boolean);
+        if (parts.length >= 2) {
+          const x = parseFloat(parts[0]), y = parseFloat(parts[1]);
+          if (Number.isFinite(x) && Number.isFinite(y)) { pairs.push([x, y]); return; }
+        }
+        if (idx === 0 && /[a-zA-Z]/.test(line)) return;
+        skipped++;
+      });
+      if (pairs.length === 0) {
+        msg.textContent = '⚠ Enter at least one valid numeric pair: x, y';
+        msg.classList.remove('hidden');
+        return;
+      }
+      if (skipped > 0) {
+        msg.textContent = `Skipped ${skipped} malformed line(s).`;
+        msg.classList.remove('hidden');
+      } else {
+        msg.classList.add('hidden');
+      }
+      activeQuadPairs = pairs;
+      renderQuadAll();
+    }
+
+    function fmtCoeff(val, prec = 3) {
+      if (!Number.isFinite(val)) return '—';
+      if (Math.abs(val) >= 1e5 || (Math.abs(val) > 0 && Math.abs(val) < 1e-3)) return val.toExponential(3);
+      return val.toFixed(prec);
+    }
+
+    function renderQuadAll() {
+      const st = computeQuadFit(activeQuadPairs);
+      const banner = document.getElementById('quadDegenerateBanner');
+
+      if (st.Syy <= 1e-14) {
+        banner.innerHTML = '<strong>⚠ Constant Y (SST = 0):</strong> Both $R^2$ and Pearson $r_{xy}$ are undefined when $Y$ has zero variance.';
+        banner.classList.remove('hidden');
+        renderMathIn(banner);
+      } else if (!st.validQuad) {
+        banner.innerHTML = `<strong>⚠ Fewer than 3 distinct X values (${st.distinctX}):</strong> The quadratic normal matrix $\\mathbf{X}^T\\mathbf{X}$ is singular; $(a, b, c)$ is not uniquely identified. Showing the linear OLS fit where $R^2$ collapses to $r^2_{xy}$.`;
+        banner.classList.remove('hidden');
+        renderMathIn(banner);
+      } else {
+        banner.classList.add('hidden');
+      }
+
+      document.getElementById('quadN').textContent = `${st.n} (${st.distinctX} dist. X)`;
+
+      if (st.validQuad) {
+        const sB = st.b < 0 ? '−' : '+';
+        const sC = st.c < 0 ? '−' : '+';
+        document.getElementById('quadEqDisp').textContent =
+          `ŷ = ${fmtCoeff(st.a, 3)} ${sB} ${fmtCoeff(Math.abs(st.b), 3)}x ${sC} ${fmtCoeff(Math.abs(st.c), 4)}x²`;
+        const noteEl = document.getElementById('quadCenteredNote');
+        if (Math.abs(st.xBar) / st.sx > 10) {
+          noteEl.textContent = `Centered (u = (x−${st.xBar.toFixed(1)})/${st.sx.toFixed(2)}): ŷ = ${st.aT.toFixed(2)} + ${st.bT.toFixed(2)}u + ${st.cT.toFixed(2)}u²`;
+          noteEl.classList.remove('hidden');
+        } else {
+          noteEl.classList.add('hidden');
+        }
+        document.getElementById('quadShape').textContent = st.cIsZero
+          ? 'Flat / Line (ĉ = 0)'
+          : (st.cT > 0 ? 'Convex U (c > 0)' : 'Concave ∩ (c < 0)');
+        document.getElementById('quadVertex').textContent = st.cIsZero
+          ? 'None (linear)'
+          : `(${st.xv.toFixed(2)}, ${st.yv.toFixed(2)})`;
+      } else {
+        document.getElementById('quadEqDisp').textContent = 'Not unique (< 3 dist. X)';
+        document.getElementById('quadCenteredNote').classList.add('hidden');
+        document.getElementById('quadShape').textContent = 'Singular XᵀX';
+        document.getElementById('quadVertex').textContent = '—';
+      }
+
+      document.getElementById('kpiQuadR2').textContent = Number.isFinite(st.R2Q) ? st.R2Q.toFixed(5) : 'Undefined';
+      document.getElementById('kpiRyyhat2').textContent = Number.isFinite(st.rYYhat) ? (st.rYYhat ** 2).toFixed(5) : 'Undefined';
+      document.getElementById('kpiRyyhatDiff').textContent = (Number.isFinite(st.rYYhat) && Number.isFinite(st.R2Q))
+        ? `|Δ| = ${Math.abs(st.rYYhat ** 2 - st.R2Q).toExponential(2)} (exact)`
+        : 'Requires SSR > 0';
+      document.getElementById('kpiRxy2').textContent = Number.isFinite(st.rXY) ? (st.rXY ** 2).toFixed(5) : 'Undefined';
+      document.getElementById('kpiRxyVal').textContent = Number.isFinite(st.rXY) ? `r_xy = ${st.rXY.toFixed(4)}` : '—';
+      const deltaR2 = (Number.isFinite(st.R2Q) && Number.isFinite(st.rXY)) ? (st.R2Q - st.rXY ** 2) : NaN;
+      document.getElementById('kpiDeltaR2').textContent = Number.isFinite(deltaR2) ? `+${Math.max(0, deltaR2).toFixed(5)}` : '—';
+      document.getElementById('kpiCHat').textContent = st.validQuad ? `ĉ = ${st.cIsZero ? '0.0000' : fmtCoeff(st.c, 4)}` : '—';
+
+      document.getElementById('kpiAdjR2').innerHTML = `Quad: ${Number.isFinite(st.R2AdjQ) ? st.R2AdjQ.toFixed(5) : 'N/A (n≤3)'}<br>Line: ${Number.isFinite(st.R2AdjLin) ? st.R2AdjLin.toFixed(5) : 'N/A (n≤2)'}`;
+      document.getElementById('kpiAdjNote').textContent = (Number.isFinite(st.R2AdjQ) && Number.isFinite(st.R2AdjLin))
+        ? (st.R2AdjQ >= st.R2AdjLin ? '✔ Parabola wins adj. R²' : '⚠ Line wins (quadratic overfits)')
+        : 'p=3 vs p=2';
+
+      const cBanner = document.getElementById('quadCoincidenceBanner');
+      if (st.validQuad && Number.isFinite(st.rXY)) {
+        if (st.cIsZero) {
+          cBanner.innerHTML = `<span class="text-emerald-400 font-bold">✔ EXACT COINCIDENCE (ĉ = 0):</span> Linear residuals are orthogonal to x², so the parabola collapses to the straight line and R²_quad = R²_lin = r²_xy = r²_y,ŷ = ${st.R2Q.toFixed(5)}!`;
+        } else {
+          cBanner.innerHTML = `<span class="text-amber-300 font-bold">≠ DIVERGENCE (ĉ ≠ 0):</span> R²_quad (${st.R2Q.toFixed(5)}) strictly exceeds r²_xy (${(st.rXY ** 2).toFixed(5)}) by ΔR² = ${deltaR2.toFixed(5)}, while still matching r²_y,ŷ (${Number.isFinite(st.rYYhat) ? (st.rYYhat ** 2).toFixed(5) : 'N/A'}) identically!`;
+        }
+      } else {
+        cBanner.textContent = 'Add at least 3 distinct X values with non-constant Y to compare parabolic R² against Pearson r².';
+      }
+
+      destroyChart('quadScatter');
+      const showLin = document.getElementById('toggleQuadLine').checked;
+      const showRes = document.getElementById('toggleQuadRes').checked;
+      const xs = activeQuadPairs.map(p => p[0]);
+      const minX = Math.min(...xs), maxX = Math.max(...xs);
+      const padX = (maxX - minX) > 0 ? (maxX - minX) * 0.08 : 1;
+      const xLo = minX - padX, xHi = maxX + padX;
+
+      const datasets = [{
+        type: 'scatter', label: 'Observations',
+        data: activeQuadPairs.map(([x, y]) => ({ x, y })),
+        backgroundColor: 'rgba(98, 126, 234, 0.85)', borderColor: '#93c5fd', borderWidth: 1, pointRadius: 4.5
+      }];
+
+      if (st.validQuad) {
+        const curve = [];
+        for (let i = 0; i <= 80; i++) {
+          const x = xLo + (i / 80) * (xHi - xLo);
+          curve.push({ x, y: st.evalQuad(x) });
+        }
+        datasets.push({
+          type: 'line', label: 'Parabolic OLS Fit', data: curve,
+          borderColor: '#22c55e', borderWidth: 2.5, pointRadius: 0, fill: false
+        });
+        if (!st.cIsZero && st.xv >= xLo && st.xv <= xHi) {
+          datasets.push({
+            type: 'scatter', label: `Vertex (${st.xv.toFixed(2)}, ${st.yv.toFixed(2)})`,
+            data: [{ x: st.xv, y: st.yv }],
+            backgroundColor: '#f59e0b', borderColor: '#fef3c7', borderWidth: 1.5, pointStyle: 'rectRot', pointRadius: 7
+          });
+        }
+      }
+
+      if (showLin && st.validLin) {
+        datasets.push({
+          type: 'line', label: 'Linear OLS Fit',
+          data: [{ x: xLo, y: st.aLin + st.bLin * xLo }, { x: xHi, y: st.aLin + st.bLin * xHi }],
+          borderColor: '#38bdf8', borderWidth: 2, borderDash: [6, 4], pointRadius: 0, fill: false
+        });
+      }
+
+      charts.quadScatter = new Chart(document.getElementById('quadScatterChart').getContext('2d'), {
+        data: { datasets },
+        plugins: [quadResPlugin],
+        options: {
+          responsive: true, maintainAspectRatio: false, animation: false,
+          plugins: {
+            legend: { labels: { color: '#cbd5e1', font: { size: 10 } } },
+            quadResConfig: { show: showRes && st.validQuad, rows: st.rows }
+          },
+          scales: {
+            x: { type: 'linear', min: xLo, max: xHi, title: { display: true, text: 'X' }, grid: { color: '#1e293b' } },
+            y: { title: { display: true, text: 'Y' }, grid: { color: '#1e293b' } }
+          }
+        }
+      });
+
+      destroyChart('quadResiduals');
+      charts.quadResiduals = new Chart(document.getElementById('quadResidualsChart').getContext('2d'), {
+        data: {
+          datasets: [
+            { type: 'scatter', label: 'Parabolic residuals eᵢ (quad)', data: st.rows.map(r => ({ x: r.x, y: r.eQ })), backgroundColor: 'rgba(34, 197, 94, 0.85)', pointRadius: 4.5 },
+            { type: 'scatter', label: 'Linear residuals eᵢ (line)', data: st.rows.map(r => ({ x: r.x, y: r.eL })), backgroundColor: 'rgba(244, 63, 94, 0.7)', pointStyle: 'triangle', pointRadius: 4.5 },
+            { type: 'line', label: 'Zero line', data: [{ x: xLo, y: 0 }, { x: xHi, y: 0 }], borderColor: '#64748b', borderDash: [4, 4], borderWidth: 1.5, pointRadius: 0 }
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false, animation: false,
+          plugins: { legend: { labels: { color: '#cbd5e1', font: { size: 10 } } } },
+          scales: {
+            x: { type: 'linear', title: { display: true, text: 'X' }, grid: { color: '#1e293b' } },
+            y: { title: { display: true, text: 'Residual eᵢ' }, grid: { color: '#1e293b' } }
+          }
+        }
+      });
+
+      destroyChart('quadAnova');
+      charts.quadAnova = new Chart(document.getElementById('quadAnovaChart').getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: ['SST (Total)', 'SSR (Quad)', 'SSE (Quad)', 'SSE (Linear)'],
+          datasets: [{
+            data: [st.Syy, st.ssrQ, st.sseQ, st.sseLin].map(v => +v.toFixed(4)),
+            backgroundColor: ['rgba(98, 126, 234, 0.85)', 'rgba(34, 197, 94, 0.85)', 'rgba(168, 85, 247, 0.85)', 'rgba(244, 63, 94, 0.8)'],
+            borderRadius: 5
+          }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false, animation: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { grid: { display: false } },
+            y: { beginAtZero: true, grid: { color: '#1e293b' }, title: { display: true, text: 'Sum of Squares' } }
+          }
+        }
+      });
+
+      const anovaErr = Math.abs(st.Syy - (st.ssrQ + st.sseQ));
+      document.getElementById('quadCheckSum').textContent = `|SST − (SSR + SSE)| = ${anovaErr.toExponential(2)} (centered evaluation)`;
+      document.getElementById('quadTableBody').innerHTML = st.rows.map(r => `
+        <tr class="hover:bg-slate-900/50 transition">
+          <td class="py-1.5 px-3 text-left text-slate-500">${r.idx}</td>
+          <td class="py-1.5 px-3 text-slate-200">${r.x}</td>
+          <td class="py-1.5 px-3 text-slate-200">${r.y.toFixed(2)}</td>
+          <td class="py-1.5 px-3 text-sky-300">${Number.isFinite(r.yL) ? r.yL.toFixed(3) : '—'}</td>
+          <td class="py-1.5 px-3 text-sky-400">${Number.isFinite(r.eL) ? r.eL.toFixed(3) : '—'}</td>
+          <td class="py-1.5 px-3 text-emerald-300">${Number.isFinite(r.yQ) ? r.yQ.toFixed(3) : '—'}</td>
+          <td class="py-1.5 px-3 text-rose-400">${Number.isFinite(r.eQ) ? r.eQ.toFixed(3) : '—'}</td>
+        </tr>
+      `).join('');
+
+      const sumEL = st.rows.reduce((a, r) => a + r.eL, 0);
+      const sumEQ = st.rows.reduce((a, r) => a + r.eQ, 0);
+      document.getElementById('quadTableFoot').innerHTML = `
+        <tr>
+          <td class="py-2 px-3 text-left text-amber-400">Σ</td>
+          <td class="py-2 px-3 text-slate-400">x̄=${st.xBar.toFixed(2)}</td>
+          <td class="py-2 px-3 text-slate-400">ȳ=${st.yBar.toFixed(2)}</td>
+          <td class="py-2 px-3 text-slate-400">—</td>
+          <td class="py-2 px-3 text-sky-400">Σe=${sumEL.toExponential(1)}</td>
+          <td class="py-2 px-3 text-slate-400">—</td>
+          <td class="py-2 px-3 text-rose-300">Σe=${sumEQ.toExponential(1)}</td>
+        </tr>
+      `;
+    }
+
+    /* ==========================================================================
+       3. SECTION 1.B — INTERACTIVE CAUCHY–SCHWARZ & HÖLDER VERIFIER
+       ========================================================================== */
+    function parseVec(str) {
+      const tokens = str.split(/[\s,;]+/).filter(Boolean);
+      const vals = tokens.map(Number);
+      if (vals.length === 0 || vals.some(v => !Number.isFinite(v))) return null;
+      return vals;
+    }
+
+    function lpNorm(vec, p) {
+      let s = 0;
+      for (const v of vec) s += Math.pow(Math.abs(v), p);
+      return Math.pow(s, 1 / p);
+    }
+
+    function setPValue(p) {
+      document.getElementById('csPSlider').value = p;
+      updateCSVerifier();
+    }
+
+    function setCSPreset(mode) {
+      const p = parseFloat(document.getElementById('csPSlider').value);
+      const q = p / (p - 1);
+      if (mode === 'random') {
+        const x = Array.from({ length: 5 }, () => +(Math.random() * 6 - 3).toFixed(2));
+        const y = Array.from({ length: 5 }, () => +(Math.random() * 6 - 3).toFixed(2));
+        document.getElementById('csVecX').value = x.join(', ');
+        document.getElementById('csVecY').value = y.join(', ');
+      } else if (mode === 'collinear') {
+        const x = parseVec(document.getElementById('csVecX').value) || [1, -2, 3, 0.5, -1];
+        document.getElementById('csVecY').value = x.map(v => +(-2 * v).toFixed(4)).join(', ');
+        document.getElementById('csPSlider').value = 2.0;
+      } else if (mode === 'holderEq') {
+        const x = parseVec(document.getElementById('csVecX').value) || [1, -2, 3, 0.5, -1];
+        const y = x.map(v => +(Math.pow(Math.abs(v), p / q) * (v >= 0 ? 1 : -1) * 1.5).toFixed(4));
+        document.getElementById('csVecY').value = y.join(', ');
+      }
+      updateCSVerifier();
+    }
+
+    function updateCSVerifier() {
+      const x = parseVec(document.getElementById('csVecX').value);
+      const y = parseVec(document.getElementById('csVecY').value);
+      const errEl = document.getElementById('csInputErr');
+      const p = parseFloat(document.getElementById('csPSlider').value);
+      const q = p / (p - 1);
+
+      document.getElementById('csPDisp').textContent = p.toFixed(2);
+      document.getElementById('csQDisp').textContent = q.toFixed(2);
+      document.getElementById('csPQSum').textContent = (1 / p + 1 / q).toFixed(4);
+
+      if (!x || !y || x.length !== y.length) {
+        errEl.textContent = '⚠ Enter two valid numeric vectors of equal length.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      errEl.classList.add('hidden');
+
+      let dot = 0, absSum = 0, nx2 = 0, ny2 = 0;
+      for (let i = 0; i < x.length; i++) {
+        dot += x[i] * y[i];
+        absSum += Math.abs(x[i] * y[i]);
+        nx2 += x[i] * x[i];
+        ny2 += y[i] * y[i];
+      }
+      const normX2 = Math.sqrt(nx2), normY2 = Math.sqrt(ny2);
+      const rhsCS = normX2 * normY2;
+      const rhsHolder = lpNorm(x, p) * lpNorm(y, q);
+      const disc = 4 * dot * dot - 4 * nx2 * ny2;
+
+      document.getElementById('csDotAbs').textContent = Math.abs(dot).toFixed(4);
+      document.getElementById('csAbsSum').textContent = absSum.toFixed(4);
+      document.getElementById('csRHS2').textContent = rhsCS.toFixed(4);
+      document.getElementById('csRHSpq').textContent = rhsHolder.toFixed(4);
+      document.getElementById('csCos').textContent = rhsCS > 1e-14 ? (Math.abs(dot) / rhsCS).toFixed(6) : 'N/A (0 vec)';
+      document.getElementById('csDisc').textContent = `${disc.toFixed(4)} ${disc <= 1e-7 ? '≤ 0 ✔' : ''}`;
+
+      destroyChart('csQuad');
+      const tStar = ny2 > 1e-14 ? -dot / ny2 : 0;
+      const tSpan = ny2 > 1e-14 ? Math.max(1.5, Math.sqrt(Math.max(1, nx2 / ny2)) * 1.2) : 2;
+      const pts = [];
+      for (let i = 0; i <= 60; i++) {
+        const t = (tStar - tSpan) + (i / 60) * (2 * tSpan);
+        pts.push({ x: t, y: ny2 * t * t + 2 * dot * t + nx2 });
+      }
+      const qMin = Math.max(0, ny2 * tStar * tStar + 2 * dot * tStar + nx2);
+
+      charts.csQuad = new Chart(document.getElementById('csQuadChart').getContext('2d'), {
+        data: {
+          datasets: [
+            { type: 'line', label: 'q(t) = ‖x + t·y‖²', data: pts, borderColor: '#22c55e', borderWidth: 2.2, pointRadius: 0, fill: true, backgroundColor: 'rgba(34, 197, 94, 0.12)' },
+            { type: 'scatter', label: `Min q(t*=${tStar.toFixed(2)})=${qMin.toFixed(3)}`, data: [{ x: tStar, y: qMin }], backgroundColor: '#f59e0b', pointRadius: 6 }
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false, animation: false,
+          plugins: { legend: { labels: { color: '#cbd5e1', font: { size: 9.5 } } } },
+          scales: {
+            x: { type: 'linear', title: { display: true, text: 'Scalar t' }, grid: { color: '#1e293b' } },
+            y: { beginAtZero: true, title: { display: true, text: 'q(t)' }, grid: { color: '#1e293b' } }
+          }
+        }
+      });
+
+      destroyChart('csBar');
+      charts.csBar = new Chart(document.getElementById('csBarChart').getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: ['|x · y|', '∑|xᵢ yᵢ|', '‖x‖₂‖y‖₂', '‖x‖ₚ‖y‖q'],
+          datasets: [{
+            data: [Math.abs(dot), absSum, rhsCS, rhsHolder].map(v => +v.toFixed(4)),
+            backgroundColor: ['rgba(56, 189, 248, 0.85)', 'rgba(34, 197, 94, 0.85)', 'rgba(245, 158, 11, 0.85)', 'rgba(168, 85, 247, 0.85)'],
+            borderRadius: 5
+          }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false, animation: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { grid: { display: false }, ticks: { font: { size: 10 } } },
+            y: { beginAtZero: true, grid: { color: '#1e293b' }, title: { display: true, text: 'Magnitude' } }
+          }
+        }
+      });
+    }
+
+    /* ==========================================================================
+       INITIALIZE ON LOAD
+       ========================================================================== */
+    window.addEventListener('DOMContentLoaded', () => {
+      runPoissonSimulation();
+      renderQuadAll();
+      updateCSVerifier();
+      renderMathIn(document.body);
+    });
+  </script>
+</body>
+</html>
